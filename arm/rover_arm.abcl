@@ -1,0 +1,65 @@
+// ============================================================
+//  ROVER ARM  —  車体に載せた 6 軸アーム（ゴミ収集用）
+//  ブラウザが start_pick() を呼ぶと 1 回のピックサイクルを実行:
+//    前方下へ伸ばす → 把持 → 持ち上げ → 後方のビンへ旋回 → 投入。
+//  非アクティブ時はホーム姿勢を保持（走行中は畳んでおく）。
+//  各支点モータ(j0..j5,grip)は goto(deg) で指令を受ける。
+// ============================================================
+
+class Motor {
+  var a = 0.;
+  method goto(x) { a = x; }
+  method get()   { reply(a); }
+}
+
+class Controller {
+  var j0 = 0; var j1 = 0; var j2 = 0; var j3 = 0;
+  var j4 = 0; var j5 = 0; var grip = 0;
+  var seg = 11;
+  var ph  = 0;
+  var sub = 0;
+  var active = 0;        // 0=ホーム保持, 1=ピック実行中
+
+  method bind(a,b,c,d,e,f,g) {
+    j0=a; j1=b; j2=c; j3=d; j4=e; j5=f; grip=g;
+  }
+
+  method start_pick() { active = 1; ph = 0; sub = 0; reply(1); }
+  method busy()       { reply(active); }
+
+  method tick() {
+    if (active == 1) {
+      sub = sub + 1;
+      if (sub >= seg) {
+        sub = 0;
+        ph = ph + 1;
+        if (ph >= 8) { ph = 0; active = 0; }   // サイクル完了 -> ホームへ
+      }
+    }
+    if (active == 0) { ph = 0; }
+
+    var a0=0.; var a1=-12.; var a2=28.; var a3=-16.;
+    var a4=0.; var a5=0.;   var g=0.;
+
+    if (ph == 0) { a0=0.;   a1=-12.; a2=28.; a3=-16.; g=0.; } // ホーム（前方上、開）
+    if (ph == 1) { a0=0.;   a1=42.;  a2=62.; a3=34.;  g=0.; } // 前方下へ伸ばす
+    if (ph == 2) { a0=0.;   a1=42.;  a2=62.; a3=34.;  g=1.; } // 把持
+    if (ph == 3) { a0=0.;   a1=8.;   a2=36.; a3=12.;  g=1.; } // 持ち上げ
+    if (ph == 4) { a0=152.; a1=8.;   a2=36.; a3=12.;  g=1.; } // 後方ビンへ旋回
+    if (ph == 5) { a0=152.; a1=26.;  a2=46.; a3=20.;  g=1.; } // ビン上空
+    if (ph == 6) { a0=152.; a1=26.;  a2=46.; a3=20.;  g=0.; } // 投入（解放）
+    if (ph == 7) { a0=152.; a1=8.;   a2=36.; a3=12.;  g=0.; } // 退避
+
+    send j0.goto(a0); send j1.goto(a1); send j2.goto(a2); send j3.goto(a3);
+    send j4.goto(a4); send j5.goto(a5); send grip.goto(g);
+    reply(active);
+  }
+
+  method reset() { active = 0; ph = 0; sub = 0; reply(0); }
+}
+
+var j0 = new Motor(); var j1 = new Motor(); var j2 = new Motor();
+var j3 = new Motor(); var j4 = new Motor(); var j5 = new Motor();
+var grip = new Motor();
+var ctrl = new Controller();
+send ctrl.bind(j0,j1,j2,j3,j4,j5,grip);

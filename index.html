@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Arm — 6軸 3Dシミュレータ × Xinu/AIPL</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<style>
+  :root{ --fg:#dfeaff; --acc:#ffb45a; --acc2:#79b8ff; --pan:rgba(12,16,24,.82); }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#05070d;color:var(--fg);
+    font-family:"Helvetica Neue",Arial,"Hiragino Sans","Yu Gothic",sans-serif;overflow:hidden}
+  #stage{position:absolute;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  .pan{position:absolute;background:var(--pan);border:1px solid rgba(121,184,255,.22);
+    border-radius:12px;backdrop-filter:blur(8px);box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:5}
+  #screensel{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:8;
+    background:var(--pan);border:1px solid rgba(121,184,255,.3);border-radius:10px;padding:7px 10px;
+    color:#fff;font-size:13px;outline:none}
+  #screensel select{background:#0c1626;color:#fff;border:none;font-size:13px;outline:none}
+  #panel{top:14px;left:14px;width:308px;padding:14px}
+  #panel h1{margin:0 0 1px;font-size:15px;letter-spacing:.4px;color:#fff}
+  #panel .sub{font-size:11px;color:#8aa0bd;margin-bottom:10px}
+  .lbl{font-size:11px;color:#9fb6d0;display:block;margin:11px 0 5px;letter-spacing:.3px}
+  .envs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .envs button{padding:8px 6px;border-radius:8px;cursor:pointer;font-size:11.5px;text-align:left;
+    border:1px solid rgba(121,184,255,.25);background:#101a2c;color:var(--fg);transition:.13s}
+  .envs button:hover{background:#16243c;border-color:var(--acc2)}
+  .envs button.on{background:var(--acc);color:#1a1003;font-weight:700;border-color:var(--acc)}
+  .row{display:flex;gap:6px;margin-top:9px}
+  .row button{flex:1;padding:8px 6px;border-radius:8px;cursor:pointer;font-size:12px;
+    border:1px solid rgba(121,184,255,.28);background:#0f1c30;color:var(--fg);transition:.13s}
+  .row button:hover{background:#17304f;border-color:var(--acc2)}
+  .row button.primary{background:var(--acc2);color:#04101f;font-weight:700;border-color:var(--acc2)}
+  .field{display:flex;align-items:center;gap:8px;margin-top:8px}
+  input[type=range]{flex:1;accent-color:var(--acc)}
+  .val{font-size:11px;color:#9fb6d0;width:46px;text-align:right}
+  #editWrap{display:none;margin-top:10px}
+  textarea{width:100%;height:188px;resize:vertical;background:#070d18;color:#cfe3ff;
+    border:1px solid rgba(121,184,255,.25);border-radius:8px;padding:8px;font-size:11px;
+    font-family:"SF Mono",Menlo,Consolas,monospace;line-height:1.45;outline:none}
+  textarea:focus{border-color:var(--acc)}
+  .mini{font-size:11px;color:#7f93ad}
+  a.link{color:var(--acc2);cursor:pointer;text-decoration:underline}
+  /* right telemetry */
+  /* wrist (end-effector) camera PiP — frame overlay; the live video is the
+     WebGL scissor inset drawn on the main canvas underneath this box */
+  #cam{position:absolute;top:14px;right:14px;width:300px;height:216px;z-index:6;
+    border:1px solid rgba(255,180,90,.55);border-radius:10px;pointer-events:none;
+    box-shadow:0 6px 24px rgba(0,0,0,.5);overflow:hidden}
+  #cam .camhdr{position:absolute;top:0;left:0;right:0;height:22px;display:flex;
+    align-items:center;gap:6px;padding:0 8px;font-size:10.5px;color:#ffd9a8;
+    background:linear-gradient(180deg,rgba(8,12,20,.85),rgba(8,12,20,0));letter-spacing:.3px}
+  #cam .rec{color:#ff5a5a;font-size:9px}
+  #cam .ch{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;
+    pointer-events:none}
+  #cam .ch:before,#cam .ch:after{content:"";position:absolute;background:rgba(255,180,90,.6)}
+  #cam .ch:before{left:9px;top:0;width:1px;height:20px}
+  #cam .ch:after{top:9px;left:0;height:1px;width:20px}
+  #cam .corner{position:absolute;width:12px;height:12px;border:1.5px solid rgba(255,180,90,.5)}
+  #cam .c1{left:6px;top:26px;border-right:none;border-bottom:none}
+  #cam .c2{right:6px;top:26px;border-left:none;border-bottom:none}
+  #cam .c3{left:6px;bottom:6px;border-right:none;border-top:none}
+  #cam .c4{right:6px;bottom:6px;border-left:none;border-top:none}
+  #cam .camfoot{position:absolute;bottom:3px;left:8px;font-size:9.5px;color:#ffd9a8;opacity:.85}
+  #tele{top:242px;right:14px;width:212px;padding:13px;font-size:11px}
+  #tele h2{margin:0 0 8px;font-size:12px;color:#fff;font-weight:600}
+  .jrow{display:flex;justify-content:space-between;margin:3px 0;color:#bcd0e8}
+  .jrow b{color:var(--acc);font-variant-numeric:tabular-nums}
+  .bar{height:5px;background:#16233a;border-radius:3px;margin-top:2px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#79b8ff,#ffb45a)}
+  .pill{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:700}
+  .pill{background:#0f2036; color:#79b8ff;border:1px solid #2a4a6e}
+  .pill.soft{background:#0f2036; color:#79b8ff;border:1px solid #2a4a6e}
+  #hint{position:absolute;bottom:11px;left:16px;font-size:11px;color:#5f7493;z-index:5}
+  #status{position:absolute;bottom:11px;right:16px;font-size:11px;color:#7f93ad;z-index:5}
+  #status b{color:var(--acc)}
+  .gripwrap{margin-top:6px}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gl"></canvas></div>
+
+<!-- screen selector (pulldown) -->
+<div id="screensel">画面:
+  <select id="screen">
+    <option value="/" selected>🦾 アーム単体シミュレータ</option>
+    <option value="/rover.html">🚛 4輪ロボット ゴミ収集</option>
+  </select>
+</div>
+
+<!-- ============ left control panel ============ -->
+<div id="panel" class="pan">
+  <h1>🦾 Robot Arm Simulator</h1>
+  <div class="sub">6軸アーム × Xinu/AIPL モータ制御 — <span id="mode" class="pill soft">soft</span></div>
+
+  <span class="lbl">環境（AIPL プログラム）</span>
+  <div class="envs" id="envs"></div>
+
+  <div class="row">
+    <button class="primary" id="play">⏸ 一時停止</button>
+    <button id="stepBtn">▷ ステップ</button>
+    <button id="resetBtn">⟲ リセット</button>
+  </div>
+
+  <div class="field">
+    <span class="lbl" style="margin:0">速度</span>
+    <input type="range" id="speed" min="0.2" max="3" step="0.1" value="1">
+    <span class="val" id="speedV">1.0×</span>
+  </div>
+
+  <div style="margin-top:10px">
+    <a class="link" id="toggleEdit">▼ AIPL ソースを編集 / 再プログラム</a>
+    <div id="editWrap">
+      <textarea id="src" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="primary" id="loadSrc">▶ ロード / 実行</button>
+        <button id="revertSrc">↺ 元に戻す</button>
+      </div>
+      <div class="mini" id="loadMsg" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ wrist (end-effector) camera PiP ============ -->
+<div id="cam">
+  <div class="camhdr">🎥 手先カメラ EEF-CAM <span class="rec">● REC</span></div>
+  <div class="ch"></div>
+  <div class="corner c1"></div><div class="corner c2"></div>
+  <div class="corner c3"></div><div class="corner c4"></div>
+  <div class="camfoot" id="camfoot">live</div>
+</div>
+
+<!-- ============ right telemetry ============ -->
+<div id="tele" class="pan">
+  <h2 id="teleTitle">— モータ指令角 —</h2>
+  <div id="jrows"></div>
+  <div class="gripwrap">
+    <div class="jrow"><span>grip</span><b id="gripV">0.00</b></div>
+    <div class="bar"><i id="gripBar" style="width:0%"></i></div>
+  </div>
+  <div class="jrow" style="margin-top:9px"><span>tick t</span><b id="tickV">0</b></div>
+  <div class="jrow"><span>tip xyz</span><b id="tipV">0,0,0</b></div>
+  <div class="jrow"><span> blocks</span><b id="blkV">0</b></div>
+</div>
+
+<div id="hint">ドラッグで回転 / ホイールでズーム</div>
+<div id="status">AIPL → <b id="curEnv">home_wave</b> @ <b id="rate">0</b> step/s</div>
+
+<script>
+"use strict";
+const D2R = Math.PI/180, TAU = Math.PI*2;
+const BASE = "";                         // same-origin (served by soft_xinu.py)
+document.getElementById('screen').onchange = function(){ location.href = this.value; };
+
+// ---------------- Three.js scene ----------------
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070b14);
+scene.fog = new THREE.Fog(0x070b14, 46, 120);
+
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
+const camTarget = new THREE.Vector3(0, 6, 0);
+let camR = 34, camTheta = 0.62, camPhi = 1.02;
+function updateCam(){
+  camera.position.set(
+    camTarget.x + camR*Math.sin(camPhi)*Math.sin(camTheta),
+    camTarget.y + camR*Math.cos(camPhi),
+    camTarget.z + camR*Math.sin(camPhi)*Math.cos(camTheta));
+  camera.lookAt(camTarget);
+}
+
+// lights
+scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x14202e, 0.85));
+const sun = new THREE.DirectionalLight(0xffffff, 0.95);
+sun.position.set(16, 30, 12); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-30; sun.shadow.camera.right=30;
+sun.shadow.camera.top=30; sun.shadow.camera.bottom=-30;
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0xffb45a, 0.35);
+rim.position.set(-14,8,-12); scene.add(rim);
+
+// ground + table
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(60, 64),
+  new THREE.MeshStandardMaterial({color:0x0c1422, roughness:1, metalness:0}));
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.02; ground.receiveShadow = true;
+scene.add(ground);
+const grid = new THREE.GridHelper(120, 60, 0x1c3a5e, 0x10202f);
+grid.position.y = 0; scene.add(grid);
+// work table the arm stands on
+const table = new THREE.Mesh(
+  new THREE.CylinderGeometry(13, 13, 0.6, 48),
+  new THREE.MeshStandardMaterial({color:0x18243a, roughness:.9, metalness:.1}));
+table.position.y = -0.3; table.receiveShadow = true; scene.add(table);
+
+// ---------------- robot arm (nested pivots = FK) ----------------
+const STEEL = (c)=> new THREE.MeshStandardMaterial({color:c, roughness:.45, metalness:.55});
+const ACC   = STEEL(0xffb45a);
+function link(len, rad, mat){
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad*0.9, len, 24), mat);
+  m.position.y = len/2; m.castShadow = true;
+  g.add(m);
+  return g;
+}
+function joint(rad, mat){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(rad, 24, 18), mat);
+  m.castShadow = true; return m;
+}
+// segment lengths
+const BASE_H=1.6, L1=7.2, L2=6.0, L3=2.6, HAND=1.4;
+
+const pivBase = new THREE.Group();                       // j0 yaw (Y)
+scene.add(pivBase);
+const baseCyl = new THREE.Mesh(new THREE.CylinderGeometry(2.6,3.1,BASE_H,32), STEEL(0x32465f));
+baseCyl.position.y = BASE_H/2; baseCyl.castShadow=true; pivBase.add(baseCyl);
+
+const pivSh = new THREE.Group(); pivSh.position.y = BASE_H;   // j1 (Z)
+pivBase.add(pivSh); pivSh.add(joint(1.5, ACC));
+const arm1 = link(L1, 0.9, STEEL(0x52708f)); pivSh.add(arm1);
+
+const pivEl = new THREE.Group(); pivEl.position.y = L1;       // j2 (Z)
+pivSh.add(pivEl); pivEl.add(joint(1.2, ACC));
+const arm2 = link(L2, 0.74, STEEL(0x52708f)); pivEl.add(arm2);
+
+const pivWp = new THREE.Group(); pivWp.position.y = L2;       // j3 wrist pitch (Z)
+pivEl.add(pivWp); pivWp.add(joint(0.95, ACC));
+const arm3 = link(L3, 0.6, STEEL(0x6a86a6)); pivWp.add(arm3);
+
+const pivWr = new THREE.Group(); pivWr.position.y = L3;       // j4 wrist roll (Y)
+pivWp.add(pivWr);
+const pivWy = new THREE.Group();                              // j5 wrist yaw (X)
+pivWr.add(pivWy);
+const palm = new THREE.Mesh(new THREE.BoxGeometry(2.0,0.7,1.4), STEEL(0x3b5167));
+palm.position.y = 0.35; palm.castShadow=true; pivWy.add(palm);
+
+// gripper fingers
+const fingerMat = STEEL(0xd8e2f0);
+function finger(){
+  const f = new THREE.Mesh(new THREE.BoxGeometry(0.34,1.5,1.0), fingerMat);
+  f.position.y = 0.75+0.35; f.castShadow=true; return f;
+}
+const fingerL = finger(), fingerR = finger();
+pivWy.add(fingerL); pivWy.add(fingerR);
+// end-effector tip marker (for physics + trace)
+const tip = new THREE.Object3D(); tip.position.y = HAND + 0.9; pivWy.add(tip);
+const tipWorld = new THREE.Vector3();
+
+// ---- camera physically mounted on the end-effector (wrist cam) ----
+// Sits just behind the jaws and looks down the tool/approach axis (+Y local),
+// so it sees the workpiece between/beyond the fingers — exactly what a real
+// wrist-mounted camera would frame. Parented to pivWy => moves with all joints.
+const WRIST_CAM_W = 300, WRIST_CAM_H = 216, WRIST_CAM_M = 14;
+const wristCam = new THREE.PerspectiveCamera(62, WRIST_CAM_W/WRIST_CAM_H, 0.04, 240);
+wristCam.position.set(0, 0.9, 0);     // just above the palm, between the jaws
+wristCam.rotation.x = Math.PI/2;      // map camera view (-Z) onto local +Y (approach dir)
+pivWy.add(wristCam);
+// little lens body so the camera is visible on the arm in the main view
+const camBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.26,0.5,16),
+  new THREE.MeshStandardMaterial({color:0x14181f, roughness:.4, metalness:.6}));
+camBody.position.set(0, 0.2, -0.9); camBody.rotation.x = Math.PI/2; pivWy.add(camBody);
+const camLens = new THREE.Mesh(new THREE.CircleGeometry(0.17,16),
+  new THREE.MeshStandardMaterial({color:0x3aa0ff, roughness:.1, metalness:.3,
+    emissive:0x113355}));
+camLens.position.set(0, 0.45, -0.9); camLens.rotation.x = -Math.PI/2; pivWy.add(camLens);
+// keep the camera housing out of the wrist-cam's own feed (layer 1 = main view only)
+camBody.layers.set(1); camLens.layers.set(1);
+camera.layers.enable(1);
+
+// ---------------- joint state ----------------
+// 6 joints + grip. cur = animated, tgt = commanded by AIPL.
+const NAMES = ["base","shoulder","elbow","wristP","wristR","wristY"];
+// start in a natural "ready" stance so the arm looks articulated before
+// the first AIPL step arrives (overwritten as soon as /api/step replies).
+let cur = [0,-15,45,-25,0,0], tgt = [0,-15,45,-25,0,0];
+let gripCur = 0, gripTgt = 0;
+let lastT = 0;
+
+function applyPose(){
+  pivBase.rotation.y = cur[0]*D2R;
+  pivSh.rotation.z   = -cur[1]*D2R;   // +j1 => lean forward (+X)
+  pivEl.rotation.z   = -cur[2]*D2R;
+  pivWp.rotation.z   = -cur[3]*D2R;
+  pivWr.rotation.y   = cur[4]*D2R;
+  pivWy.rotation.x   = cur[5]*D2R;
+  const open = THREE.MathUtils.lerp(0.62, 0.12, gripCur);  // grip 0=open..1=closed
+  fingerL.position.z =  open; fingerR.position.z = -open;
+}
+
+// ---------------- workpieces (gripper "magnet" physics) ----------------
+const BLK = 1.3;
+let blocks = [];           // {mesh, held}
+let spawnIx = 0;
+let prevClosed = false;
+function clearBlocks(){ blocks.forEach(b=>scene.remove(b.mesh)); blocks=[]; spawnIx=0; prevClosed=false; }
+function spawnBlock(pos){
+  const col = ENV.colorFn ? ENV.colorFn(spawnIx) : 0xffcf5a;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(BLK,BLK,BLK),
+            new THREE.MeshStandardMaterial({color:col, roughness:.5, metalness:.15}));
+  m.castShadow = true; m.receiveShadow = true;
+  m.position.copy(pos);
+  scene.add(m);
+  const b = {mesh:m, held:true};
+  blocks.push(b); spawnIx++;
+  if (blocks.length > 30){ const old = blocks.shift(); scene.remove(old.mesh); }
+  return b;
+}
+function heldBlock(){ for(const b of blocks) if(b.held) return b; return null; }
+function supportTop(x,z,self){
+  let top = BLK/2;                       // table surface
+  for(const b of blocks){
+    if (b===self || b.held) continue;
+    const dx=b.mesh.position.x-x, dz=b.mesh.position.z-z;
+    if (dx*dx+dz*dz < (BLK*0.8)*(BLK*0.8)){
+      const t = b.mesh.position.y + BLK;
+      if (t>top) top=t;
+    }
+  }
+  return top;
+}
+function gripPhysics(){
+  if (!ENV.blocks) return;
+  const closed = gripCur > 0.5;
+  // rising edge: pick up — spawn a fresh workpiece at the tip
+  if (closed && !prevClosed && !heldBlock()){
+    spawnBlock(tipWorld.clone());
+  }
+  // falling edge: release — drop onto support
+  if (!closed && prevClosed){
+    const b = heldBlock();
+    if (b){
+      b.held = false;
+      b.mesh.position.y = supportTop(b.mesh.position.x, b.mesh.position.z, b);
+    }
+  }
+  // carry
+  const b = heldBlock();
+  if (b) b.mesh.position.copy(tipWorld);
+  prevClosed = closed;
+}
+
+// ---------------- trace (draw / weld) ----------------
+let trace=null, tracePos=null, traceN=0, TRACE_MAX=2400;
+function initTrace(){
+  if (trace){ scene.remove(trace); trace=null; }
+  traceN=0;
+  if (!ENV.trace) return;
+  tracePos = new Float32Array(TRACE_MAX*3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(tracePos,3));
+  g.setDrawRange(0,0);
+  trace = new THREE.Line(g, new THREE.LineBasicMaterial({color:ENV.traceColor||0x66e0ff}));
+  scene.add(trace);
+}
+function pushTrace(){
+  if (!trace) return;
+  if (traceN < TRACE_MAX){
+    tracePos[traceN*3]=tipWorld.x; tracePos[traceN*3+1]=tipWorld.y; tracePos[traceN*3+2]=tipWorld.z;
+    traceN++;
+    trace.geometry.setDrawRange(0,traceN);
+    trace.geometry.attributes.position.needsUpdate = true;
+  }
+}
+
+// ---------------- environment configs (browser side scene) ----------------
+const RAINBOW = i=> new THREE.Color().setHSL((i*0.16)%1, 0.7, 0.55).getHex();
+const ENVCFG = {
+  home_wave:   {blocks:false, trace:false},
+  pick_place:  {blocks:true,  trace:false, colorFn:RAINBOW},
+  stacking:    {blocks:true,  trace:false, colorFn:i=>new THREE.Color().setHSL(0.09,0.8,0.4+0.07*(i%5)).getHex()},
+  palletize:   {blocks:true,  trace:false, colorFn:i=>new THREE.Color().setHSL((0.55+0.05*(i%9)),0.6,0.55).getHex()},
+  sort_color:  {blocks:true,  trace:false, colorFn:i=> (i%2===0)?0xff5a5a:0x5a8cff},
+  draw_circle: {blocks:false, trace:true,  traceColor:0x66e0ff},
+  weld_seam:   {blocks:false, trace:true,  traceColor:0xffae3a},
+};
+let ENV = ENVCFG.home_wave;
+
+// ---------------- networking ----------------
+let curEnvId = "home_wave";
+let running = true;
+let speed = 1.0;
+let stepAcc = 0;                 // step accumulator
+let stepsPerSec = 14;           // base AIPL tick rate
+let inflight = false;
+let stepCount=0, stepWindow=0, lastRateT=performance.now();
+
+async function apiStep(){
+  if (inflight) return;
+  inflight = true;
+  try{
+    const r = await fetch(BASE+"/api/step");
+    if (r.ok){
+      const s = await r.json();
+      for (let i=0;i<6;i++) tgt[i] = s.j[i];
+      gripTgt = s.grip; lastT = s.t;
+      stepCount++; stepWindow++;
+    }
+  }catch(e){}
+  inflight = false;
+}
+async function loadEnv(id){
+  curEnvId = id;
+  ENV = ENVCFG[id] || {blocks:false,trace:false};
+  document.getElementById('curEnv').textContent = id;
+  document.querySelectorAll('#envs button').forEach(b=>b.classList.toggle('on', b.dataset.id===id));
+  await fetch(BASE+"/api/load?env="+id);
+  clearBlocks(); initTrace();
+  // fetch source into editor
+  try{ const t = await (await fetch(BASE+"/api/src?env="+id)).text();
+       document.getElementById('src').value = t; document.getElementById('src').dataset.orig=t; }catch(e){}
+  document.getElementById('teleTitle').textContent = "— "+id+" モータ指令角 —";
+}
+async function resetEnv(){
+  await fetch(BASE+"/api/reset");
+  clearBlocks(); initTrace();
+}
+async function loadFromEditor(){
+  const src = document.getElementById('src').value;
+  const msg = document.getElementById('loadMsg');
+  msg.textContent = "ロード中…";
+  try{
+    const r = await fetch(BASE+"/actor/load", {method:"POST", body:src});
+    const t = await r.text();
+    msg.innerHTML = r.ok ? "✅ ロード成功 — 実行中" : ("⚠ "+t.replace(/</g,"&lt;"));
+    clearBlocks(); initTrace();
+  }catch(e){ msg.textContent = "⚠ "+e; }
+}
+
+// ---------------- telemetry UI ----------------
+const jrowsEl = document.getElementById('jrows');
+NAMES.forEach((n,i)=>{
+  const d=document.createElement('div'); d.className='jrow';
+  d.innerHTML=`<span>j${i} ${n}</span><b id="jv${i}">0°</b>`;
+  jrowsEl.appendChild(d);
+});
+function updateTele(){
+  for(let i=0;i<6;i++) document.getElementById('jv'+i).textContent = cur[i].toFixed(1)+"°";
+  document.getElementById('gripV').textContent = gripCur.toFixed(2);
+  document.getElementById('gripBar').style.width = (gripCur*100).toFixed(0)+"%";
+  document.getElementById('tickV').textContent = lastT;
+  document.getElementById('tipV').textContent =
+    tipWorld.x.toFixed(1)+","+tipWorld.y.toFixed(1)+","+tipWorld.z.toFixed(1);
+  document.getElementById('blkV').textContent = blocks.length;
+}
+
+// ---------------- main loop ----------------
+const clock = new THREE.Clock();
+function animate(){
+  const dt = Math.min(clock.getDelta(), 0.05);
+  // drive AIPL steps at stepsPerSec*speed
+  if (running){
+    stepAcc += dt * stepsPerSec * speed;
+    if (stepAcc >= 1){ stepAcc = 0; apiStep(); }
+  }
+  // slew joints toward AIPL targets
+  const jrate = 150 * speed * dt;       // deg per frame budget
+  for (let i=0;i<6;i++){
+    let d = tgt[i]-cur[i];
+    if (d >  jrate) d =  jrate;
+    if (d < -jrate) d = -jrate;
+    cur[i]+=d;
+  }
+  let gd = gripTgt-gripCur, grate = 3.2*speed*dt;
+  if (gd> grate) gd= grate; if (gd<-grate) gd=-grate; gripCur+=gd;
+
+  applyPose();
+  tip.getWorldPosition(tipWorld);
+  gripPhysics();
+  if (running) pushTrace();
+  updateTele();
+
+  // step-rate readout
+  const now = performance.now();
+  if (now-lastRateT > 1000){
+    document.getElementById('rate').textContent = stepWindow;
+    stepWindow=0; lastRateT=now;
+  }
+  updateCam();
+  // --- main view ---
+  const W = innerWidth, H = innerHeight;
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  renderer.render(scene, camera);
+  // --- end-effector camera, picture-in-picture (top-right) ---
+  const cw = WRIST_CAM_W, ch = WRIST_CAM_H,
+        cx = W - cw - WRIST_CAM_M, cy = H - ch - WRIST_CAM_M;  // GL y = bottom-origin
+  renderer.setScissorTest(true);
+  renderer.setScissor(cx, cy, cw, ch);
+  renderer.setViewport(cx, cy, cw, ch);
+  renderer.render(scene, wristCam);
+  renderer.setScissorTest(false);
+  requestAnimationFrame(animate);
+}
+
+// ---------------- input ----------------
+function resize(){
+  const w=innerWidth,h=innerHeight;
+  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+let drag=false, px=0, py=0;
+canvas.addEventListener('pointerdown', e=>{drag=true;px=e.clientX;py=e.clientY;});
+addEventListener('pointerup', ()=>drag=false);
+addEventListener('pointermove', e=>{
+  if(!drag) return;
+  camTheta -= (e.clientX-px)*0.006;
+  camPhi   -= (e.clientY-py)*0.006;
+  camPhi = Math.max(0.18, Math.min(1.5, camPhi));
+  px=e.clientX; py=e.clientY;
+});
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  camR = Math.max(14, Math.min(70, camR + e.deltaY*0.03));
+}, {passive:false});
+
+// ---------------- controls wiring ----------------
+document.getElementById('play').onclick = function(){
+  running=!running; this.textContent = running?"⏸ 一時停止":"▶ 再生";
+};
+document.getElementById('stepBtn').onclick = ()=> apiStep();
+document.getElementById('resetBtn').onclick = ()=> resetEnv();
+document.getElementById('speed').oninput = function(){
+  speed=parseFloat(this.value); document.getElementById('speedV').textContent=speed.toFixed(1)+"×";
+};
+document.getElementById('toggleEdit').onclick = function(){
+  const w=document.getElementById('editWrap');
+  const open = w.style.display!=='block';
+  w.style.display = open?'block':'none';
+  this.textContent = (open?'▲':'▼')+" AIPL ソースを編集 / 再プログラム";
+};
+document.getElementById('loadSrc').onclick = ()=> loadFromEditor();
+document.getElementById('revertSrc').onclick = ()=>{
+  const ta=document.getElementById('src'); ta.value=ta.dataset.orig||"";
+};
+
+// ---------------- boot ----------------
+async function boot(){
+  try{
+    const info = await (await fetch(BASE+"/api/envs")).json();
+    const m = document.getElementById('mode');
+    m.textContent = info.mode; m.className = "pill "+(info.mode.startsWith("xinu")?"":"soft");
+    const wrap = document.getElementById('envs');
+    info.envs.forEach(e=>{
+      const b=document.createElement('button');
+      b.dataset.id=e.id; b.innerHTML=`<b>${e.id}</b><br><span style="opacity:.7;font-size:10px">${e.title}</span>`;
+      b.onclick=()=>loadEnv(e.id);
+      wrap.appendChild(b);
+    });
+  }catch(e){
+    document.getElementById('loadMsg').textContent="サーバ未接続: python3 soft_xinu.py を起動してください";
+  }
+  const startEnv = new URLSearchParams(location.search).get("env") || "home_wave";
+  await loadEnv(ENVCFG[startEnv] ? startEnv : "home_wave");
+  updateCam();
+  animate();
+}
+boot();
+</script>
+</body>
+</html>

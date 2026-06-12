@@ -1,0 +1,45 @@
+// ============================================================
+//  ENV 6: draw_circle  —  円を描く（軌跡描画）
+//  腕を一定リーチに保ったまま base yaw を一定速度で回し、
+//  エンドエフェクタ先端で水平円を描く。ブラウザは先端軌跡を残す。
+//  パラメトリックな連続制御の例。
+// ============================================================
+
+class Motor {
+  var a = 0.;
+  method goto(x) { a = x; }
+  method get()   { reply(a); }
+}
+
+class Controller {
+  var j0 = 0; var j1 = 0; var j2 = 0; var j3 = 0;
+  var j4 = 0; var j5 = 0; var grip = 0;
+  var t = 0;
+
+  method bind(a,b,c,d,e,f,g) {
+    j0=a; j1=b; j2=c; j3=d; j4=e; j5=f; grip=g;
+  }
+
+  method tick() {
+    t = t + 1;
+    var yaw = t * 2.2;                 // 一定角速度でぐるりと回す（int*float -> float）
+    var lift = 4. * sin(t * 0.08);     // ペン先を少し上下させて螺旋気味に
+
+    send j0.goto( yaw );
+    send j1.goto( 30. + lift );
+    send j2.goto( 52. );
+    send j3.goto( 24. - lift );
+    send j4.goto( 0. );
+    send j5.goto( 0. );
+    send grip.goto( 0. );
+    reply(t);
+  }
+
+  method reset() { t = 0; reply(0); }
+}
+
+var j0 = new Motor(); var j1 = new Motor(); var j2 = new Motor();
+var j3 = new Motor(); var j4 = new Motor(); var j5 = new Motor();
+var grip = new Motor();
+var ctrl = new Controller();
+send ctrl.bind(j0,j1,j2,j3,j4,j5,grip);

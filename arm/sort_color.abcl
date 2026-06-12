@@ -1,0 +1,64 @@
+// ============================================================
+//  ENV 5: sort_color  —  色仕分け（2 ビンへ条件分岐）
+//  side(0/1) をトグルして行き先ビン（左/右）を切り替える。
+//  ブラウザ側はワークを赤/青と交互に着色するため、
+//  「赤は左・青は右」に分別されたように見える。条件分岐の例。
+// ============================================================
+
+class Motor {
+  var a = 0.;
+  method goto(x) { a = x; }
+  method get()   { reply(a); }
+}
+
+class Controller {
+  var j0 = 0; var j1 = 0; var j2 = 0; var j3 = 0;
+  var j4 = 0; var j5 = 0; var grip = 0;
+  var seg  = 15;
+  var ph   = 0;
+  var sub  = 0;
+  var side = 0;          // 0=左ビン, 1=右ビン
+  var t    = 0;
+
+  method bind(a,b,c,d,e,f,g) {
+    j0=a; j1=b; j2=c; j3=d; j4=e; j5=f; grip=g;
+  }
+
+  method tick() {
+    t = t + 1;
+    sub = sub + 1;
+    if (sub >= seg) {
+      sub = 0;
+      ph = ph + 1;
+      if (ph >= 8) { ph = 0; side = 1 - side; }   // 1 個ごとに行き先を反転
+    }
+
+    // side -> ビンの base yaw
+    var binYaw = 0. - 44.;
+    if (side == 1) { binYaw = 44.; }
+
+    var a0=0.; var a1=-10.; var a2=30.; var a3=-18.;
+    var a4=0.; var a5=0.;   var g=0.;
+
+    if (ph == 0) { a0=0.;     a1=4.;  a2=36.; a3=10.; g=0.; } // 供給上空
+    if (ph == 1) { a0=0.;     a1=36.; a2=58.; a3=30.; g=0.; } // 降下
+    if (ph == 2) { a0=0.;     a1=36.; a2=58.; a3=30.; g=1.; } // 把持
+    if (ph == 3) { a0=0.;     a1=2.;  a2=32.; a3=6.;  g=1.; } // 持ち上げ
+    if (ph == 4) { a0=binYaw; a1=2.;  a2=32.; a3=6.;  g=1.; } // ビン上空へ
+    if (ph == 5) { a0=binYaw; a1=30.; a2=52.; a3=26.; g=1.; } // 降下
+    if (ph == 6) { a0=binYaw; a1=30.; a2=52.; a3=26.; g=0.; } // 解放
+    if (ph == 7) { a0=binYaw; a1=2.;  a2=32.; a3=6.;  g=0.; } // 退避
+
+    send j0.goto(a0); send j1.goto(a1); send j2.goto(a2); send j3.goto(a3);
+    send j4.goto(a4); send j5.goto(a5); send grip.goto(g);
+    reply(t);
+  }
+
+  method reset() { t = 0; ph = 0; sub = 0; side = 0; reply(0); }
+}
+
+var j0 = new Motor(); var j1 = new Motor(); var j2 = new Motor();
+var j3 = new Motor(); var j4 = new Motor(); var j5 = new Motor();
+var grip = new Motor();
+var ctrl = new Controller();
+send ctrl.bind(j0,j1,j2,j3,j4,j5,grip);

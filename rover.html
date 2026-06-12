@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rover — 4輪(車輪=Xinu) 視覚航法ゴミ収集 / 関節=Xinu</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<style>
+  :root{ --fg:#dfeaff; --acc:#7ee0a0; --acc2:#79b8ff; --pan:rgba(12,16,24,.82); }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#05070d;color:var(--fg);
+    font-family:"Helvetica Neue",Arial,"Hiragino Sans","Yu Gothic",sans-serif;overflow:hidden}
+  #stage{position:absolute;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  .pan{position:absolute;background:var(--pan);border:1px solid rgba(121,184,255,.22);
+    border-radius:12px;backdrop-filter:blur(8px);box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:5}
+  #screensel{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:8;
+    background:var(--pan);border:1px solid rgba(121,184,255,.3);border-radius:10px;padding:7px 10px;
+    color:#fff;font-size:13px;outline:none}
+  #screensel select{background:#0c1626;color:#fff;border:none;font-size:13px;outline:none}
+  #panel{top:14px;left:14px;width:290px;padding:14px}
+  #panel h1{margin:0 0 1px;font-size:15px;letter-spacing:.4px;color:#fff}
+  #panel .sub{font-size:11px;color:#8aa0bd;margin-bottom:10px}
+  .row{display:flex;gap:6px;margin-top:9px}
+  .row button{flex:1;padding:8px 6px;border-radius:8px;cursor:pointer;font-size:12px;
+    border:1px solid rgba(121,184,255,.28);background:#0f1c30;color:var(--fg);transition:.13s}
+  .row button:hover{background:#17304f;border-color:var(--acc2)}
+  .row button.primary{background:var(--acc);color:#06160d;font-weight:700;border-color:var(--acc)}
+  .field{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .lbl{font-size:11px;color:#9fb6d0;margin:0}
+  input[type=range]{flex:1;accent-color:var(--acc)}
+  .val{font-size:11px;color:#9fb6d0;width:46px;text-align:right}
+  .note{font-size:10.5px;color:#7f93ad;margin-top:10px;line-height:1.55}
+  #tele{top:250px;right:14px;width:216px;padding:13px;font-size:11px}
+  #tele h2{margin:0 0 7px;font-size:11.5px;color:#fff;font-weight:600}
+  .jrow{display:flex;justify-content:space-between;margin:4px 0;color:#bcd0e8}
+  .jrow b{color:var(--acc);font-variant-numeric:tabular-nums}
+  .xnode{display:flex;align-items:center;gap:6px;margin:4px 0}
+  .dot{width:7px;height:7px;border-radius:50%;background:#7ee0a0;box-shadow:0 0 6px #7ee0a0;flex:none}
+  .xnode .nm{font-size:10px;color:#9fb6d0;width:54px;flex:none}
+  .bar{flex:1;height:5px;background:#16233a;border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#79b8ff,#7ee0a0);width:0%}
+  .big{font-size:20px;color:var(--acc);font-weight:800}
+  .jchips{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+  .chip{font-size:9px;padding:2px 4px;border-radius:4px;background:#13233a;color:#9fb6d0;border:1px solid #25405f}
+  /* wrist cam PiP */
+  #cam{position:absolute;top:14px;right:14px;width:300px;height:224px;z-index:6;
+    border:1px solid rgba(126,224,160,.55);border-radius:10px;pointer-events:none;
+    box-shadow:0 6px 24px rgba(0,0,0,.5);overflow:hidden}
+  #cam .camhdr{position:absolute;top:0;left:0;right:0;height:22px;display:flex;align-items:center;
+    gap:6px;padding:0 8px;font-size:10.5px;color:#bff0cf;letter-spacing:.3px;z-index:2;
+    background:linear-gradient(180deg,rgba(8,12,20,.85),rgba(8,12,20,0))}
+  #cam .rec{color:#ff5a5a;font-size:9px}
+  #cam .ch{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:2}
+  #cam .ch:before,#cam .ch:after{content:"";position:absolute;background:rgba(126,224,160,.6)}
+  #cam .ch:before{left:10px;top:0;width:1px;height:22px}
+  #cam .ch:after{top:10px;left:0;height:1px;width:22px}
+  #cam .vbar{position:absolute;left:8px;right:8px;bottom:24px;height:6px;background:rgba(20,30,45,.7);
+    border-radius:3px;z-index:2}
+  #cam .vbar i{position:absolute;top:-2px;width:10px;height:10px;border-radius:50%;background:#7ee0a0;
+    left:50%;transform:translateX(-50%);transition:left .08s}
+  #cam .det{position:absolute;left:8px;bottom:34px;font-size:10px;color:#ffd36a;z-index:2;font-weight:700}
+  #status{position:absolute;bottom:11px;right:16px;font-size:11px;color:#7f93ad;z-index:5}
+  #status b{color:var(--acc)}
+  #hint{position:absolute;bottom:11px;left:16px;font-size:11px;color:#5f7493;z-index:5}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gl"></canvas></div>
+
+<div id="screensel">画面:
+  <select id="screen">
+    <option value="/">🦾 アーム単体シミュレータ</option>
+    <option value="/rover.html" selected>🚛 4輪ロボット ゴミ収集</option>
+  </select>
+</div>
+
+<div id="panel" class="pan">
+  <h1>🚛 視覚航法ゴミ収集ローバー</h1>
+  <div class="sub">手先カメラ映像で走行 / 車輪×4・関節×7・カメラ = 各 Xinu</div>
+  <div class="row">
+    <button class="primary" id="play">⏸ 一時停止</button>
+    <button id="resetBtn">⟲ リセット</button>
+  </div>
+  <div class="field">
+    <span class="lbl">速度</span>
+    <input type="range" id="speed" min="0.3" max="2.5" step="0.1" value="1.3">
+    <span class="val" id="speedV">1.3×</span>
+  </div>
+  <div class="field">
+    <span class="lbl">視点追従</span>
+    <input type="checkbox" id="follow" checked>
+  </div>
+  <div class="note" id="stateNote">起動中…</div>
+  <div class="note">
+    手先カメラの映像を <b>cam Xinu</b> が解析→操舵を算出（視覚航法）。<br>
+    4 車輪 = wheel0..3 の各 Xinu が差動駆動。<br>
+    6 関節 + グリッパ = j0..j5/grip の各 Xinu が自分の角度を担当。
+  </div>
+</div>
+
+<div id="cam">
+  <div class="camhdr">🎥 手先カメラ EEF-CAM <span class="rec">● REC</span> <span id="navlbl">NAV</span></div>
+  <div class="ch"></div>
+  <div class="det" id="detlbl"></div>
+  <div class="vbar"><i id="vdot"></i></div>
+</div>
+
+<div id="tele" class="pan">
+  <h2>🛞 車輪 Xinu ×4（差動駆動）</h2>
+  <div id="xnodes"></div>
+  <h2 style="margin-top:9px">👁 カメラ Xinu</h2>
+  <div class="jrow"><span>操舵 steer</span><b id="steerV">0.00</b></div>
+  <div class="jrow"><span>ゴミ検出量</span><b id="strV">0</b></div>
+  <h2 style="margin-top:9px">🦾 関節 Xinu ×7 <span style="font-weight:400;color:#7f93ad">phase <b id="phV" style="color:#7ee0a0">0</b></span></h2>
+  <div class="jchips" id="jchips"></div>
+  <div class="jrow" style="margin-top:9px"><span>走行距離</span><b id="distV">0.0 m</b></div>
+  <div class="jrow"><span>残りゴミ</span><b id="leftV">0</b></div>
+  <h2 style="margin-top:9px">🗑 回収数</h2>
+  <div class="big" id="collV">0</div>
+</div>
+
+<div id="hint">ドラッグで回転 / ホイールでズーム</div>
+<div id="status"><b id="stateV">DRIVE</b> — 視覚航法 @ <b id="rateV">0</b> step/s</div>
+
+<script>
+"use strict";
+const D2R=Math.PI/180, BASE="";
+const STEER_SIGN=-1;   // camera image-right == rover-right; turn toward detected garbage
+document.getElementById('screen').onchange=function(){ location.href=this.value; };
+
+// ---------- three.js ----------
+const canvas=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0a1018);
+scene.fog=new THREE.Fog(0x0a1018,80,230);
+const camera=new THREE.PerspectiveCamera(48,1,0.1,700);
+camera.layers.enable(1);                       // main view sees env(0) + rover(1)
+const camTarget=new THREE.Vector3(0,2,0);
+let camR=40, camTheta=-0.7, camPhi=0.95;
+function updateCam(){
+  camera.position.set(
+    camTarget.x+camR*Math.sin(camPhi)*Math.sin(camTheta),
+    camTarget.y+camR*Math.cos(camPhi),
+    camTarget.z+camR*Math.sin(camPhi)*Math.cos(camTheta));
+  camera.lookAt(camTarget);
+}
+scene.add(new THREE.HemisphereLight(0xbfd8ff,0x1a2230,0.9));
+const sun=new THREE.DirectionalLight(0xffffff,0.95);
+sun.position.set(20,40,16); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;
+sun.shadow.camera.far=180; scene.add(sun);
+
+// ---------- world (env = layer 0) ----------
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(800,240),
+  new THREE.MeshStandardMaterial({color:0x14301c,roughness:1}));
+grass.rotation.x=-Math.PI/2; grass.position.y=-0.02; grass.receiveShadow=true; scene.add(grass);
+const ROAD_W=16, ROAD_LEN=520;
+const road=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_LEN,ROAD_W),
+  new THREE.MeshStandardMaterial({color:0x262b32,roughness:.97}));
+road.rotation.x=-Math.PI/2; road.position.set(ROAD_LEN/2-30,0,0); road.receiveShadow=true; scene.add(road);
+// dim (low-saturation) center dashes + edges so vision never false-triggers on them
+for(let x=-26;x<ROAD_LEN-30;x+=8){
+  const d=new THREE.Mesh(new THREE.PlaneGeometry(4,0.5),
+    new THREE.MeshStandardMaterial({color:0x8b929b,roughness:.9}));
+  d.rotation.x=-Math.PI/2; d.position.set(x,0.012,0); scene.add(d);
+}
+[-1,1].forEach(s=>{
+  const e=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_LEN,0.4),
+    new THREE.MeshStandardMaterial({color:0x9aa3ad,roughness:.9}));
+  e.rotation.x=-Math.PI/2; e.position.set(ROAD_LEN/2-30,0.012,s*(ROAD_W/2-0.6)); scene.add(e);
+});
+
+// ---------- arm builder ----------
+const STEEL=c=>new THREE.MeshStandardMaterial({color:c,roughness:.45,metalness:.55});
+function buildArm(parent){
+  const ACC=STEEL(0x7ee0a0);
+  const lk=(len,rad,mat)=>{const g=new THREE.Group();
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad*0.9,len,18),mat);
+    m.position.y=len/2;m.castShadow=true;g.add(m);return g;};
+  const jt=(r,mat)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),mat);m.castShadow=true;return m;};
+  const BASE_H=1.1,L1=5.0,L2=4.2,L3=1.9,HAND=1.1;
+  const pivBase=new THREE.Group(); parent.add(pivBase);
+  const bc=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.9,BASE_H,22),STEEL(0x2c4258));
+  bc.position.y=BASE_H/2;bc.castShadow=true;pivBase.add(bc);
+  const pivSh=new THREE.Group();pivSh.position.y=BASE_H;pivBase.add(pivSh);pivSh.add(jt(1.0,ACC));
+  pivSh.add(lk(L1,0.6,STEEL(0x52708f)));
+  const pivEl=new THREE.Group();pivEl.position.y=L1;pivSh.add(pivEl);pivEl.add(jt(0.8,ACC));
+  pivEl.add(lk(L2,0.48,STEEL(0x52708f)));
+  const pivWp=new THREE.Group();pivWp.position.y=L2;pivEl.add(pivWp);pivWp.add(jt(0.64,ACC));
+  pivWp.add(lk(L3,0.4,STEEL(0x6a86a6)));
+  const pivWr=new THREE.Group();pivWr.position.y=L3;pivWp.add(pivWr);
+  const pivWy=new THREE.Group();pivWr.add(pivWy);
+  const palm=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.5,1.0),STEEL(0x3b5167));
+  palm.position.y=0.25;palm.castShadow=true;pivWy.add(palm);
+  const fmat=STEEL(0xd8e2f0);
+  const mkF=()=>{const f=new THREE.Mesh(new THREE.BoxGeometry(0.26,1.1,0.7),fmat);
+    f.position.y=0.8;f.castShadow=true;return f;};
+  const fl=mkF(),fr=mkF();pivWy.add(fl);pivWy.add(fr);
+  const tip=new THREE.Object3D();tip.position.y=HAND+0.7;pivWy.add(tip);
+  const wcam=new THREE.PerspectiveCamera(64,1.33,0.05,300);
+  wcam.position.set(0,0.55,0); wcam.rotation.x=Math.PI/2; pivWy.add(wcam);
+  return {pivBase,pivSh,pivEl,pivWp,pivWr,pivWy,fl,fr,tip,wcam,
+    set(j,grip){
+      pivBase.rotation.y=j[0]*D2R; pivSh.rotation.z=-j[1]*D2R; pivEl.rotation.z=-j[2]*D2R;
+      pivWp.rotation.z=-j[3]*D2R; pivWr.rotation.y=j[4]*D2R; pivWy.rotation.x=j[5]*D2R;
+      const open=THREE.MathUtils.lerp(0.5,0.1,grip); fl.position.z=open; fr.position.z=-open;
+    }};
+}
+
+// ---------- rover (layer 1 so the wrist cam doesn't see it) ----------
+const rover=new THREE.Group(); scene.add(rover);
+const WHEEL_R=1.2, HALF_L=2.6, HALF_W=2.3, CHASSIS_Y=WHEEL_R+0.4;
+const chassis=new THREE.Mesh(new THREE.BoxGeometry(HALF_L*2+0.6,1.3,HALF_W*2-0.2),STEEL(0x394b63));
+chassis.position.y=CHASSIS_Y+0.65;chassis.castShadow=true;rover.add(chassis);
+const hood=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.7,HALF_W*2-0.6),STEEL(0x265e8c));
+hood.position.set(HALF_L-0.6,CHASSIS_Y+1.5,0);hood.castShadow=true;rover.add(hood);
+const wheelGroups=[];
+const wheelPos=[[HALF_L,1],[HALF_L,-1],[-HALF_L,1],[-HALF_L,-1]];
+const tire=new THREE.MeshStandardMaterial({color:0x14181d,roughness:.85}); const hubM=STEEL(0xbfc6d0);
+wheelPos.forEach(p=>{
+  const g=new THREE.Group(); g.position.set(p[0],WHEEL_R,p[1]*HALF_W);
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_R,WHEEL_R,0.7,20),tire);t.rotation.x=Math.PI/2;t.castShadow=true;g.add(t);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.74,10),hubM);hub.rotation.x=Math.PI/2;g.add(hub);
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(WHEEL_R*1.7,0.16,0.16),hubM));
+  rover.add(g); wheelGroups.push(g);
+});
+const bin=new THREE.Group(); bin.position.set(-HALF_L-0.2,CHASSIS_Y+1.0,0); rover.add(bin);
+const binMat=STEEL(0x6a7a52);
+[[0,1.3],[0,-1.3]].forEach(w=>{const wall=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.2,0.18),binMat);wall.position.set(0,0.6,w[1]);bin.add(wall);});
+[[1.0],[-1.0]].forEach(w=>{const wall=new THREE.Mesh(new THREE.BoxGeometry(0.18,1.2,2.8),binMat);wall.position.set(w[0],0.6,0);bin.add(wall);});
+bin.add((()=>{const f=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.15,2.8),binMat);f.position.y=0.05;return f;})());
+const armMount=new THREE.Group(); armMount.position.set(0.4,CHASSIS_Y+1.3,0); rover.add(armMount);
+const arm=buildArm(armMount);
+const tipWorld=new THREE.Vector3();
+// everything under rover -> layer 1; but the wrist camera must render layer 0 (env)
+rover.traverse(o=>o.layers.set(1));
+arm.wcam.layers.set(0);
+
+// ---------- garbage (bright/saturated so the camera Xinu can see it) ----------
+const GARB=[0xff7a2f,0xff45b0,0x2fd6e6,0x9bf032,0xff4d4d,0x4d7bff,0xffd23a];
+function makeGarbage(i){
+  const k=i%4, col=GARB[i%GARB.length]; let m;
+  const M=()=>new THREE.MeshStandardMaterial({color:col,roughness:.45,metalness:.15,emissive:col,emissiveIntensity:.12});
+  if(k===0) m=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.9,12),M());
+  else if(k===1){ m=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.32,1.05,10),M()); }
+  else if(k===2){ m=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.7,0.75),M()); m.rotation.set(Math.random(),Math.random(),0);}
+  else m=new THREE.Mesh(new THREE.IcosahedronGeometry(0.5,0),M());
+  m.castShadow=true; return m;
+}
+let garbage=[], collected=0, pile=0;
+const rnd=(a,b)=>a+(b-a)*Math.random();
+function spawnGarbage(){
+  garbage.forEach(g=>scene.remove(g.mesh)); garbage=[]; collected=0;
+  let x=20;
+  for(let i=0;i<16;i++){
+    x+=rnd(9,17); const z=rnd(-3.0,3.0);
+    const m=makeGarbage(i); m.position.set(x,0.5,z); scene.add(m);   // env => layer 0
+    garbage.push({mesh:m,x:x,z:z,collected:false,held:false});
+  }
+}
+function depositToBin(){
+  const c=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5),
+    new THREE.MeshStandardMaterial({color:GARB[pile%GARB.length],roughness:.6}));
+  const cc=pile%3,rr=Math.floor(pile/3)%3,ll=Math.floor(pile/9);
+  c.position.set(-0.6+cc*0.6,0.4+ll*0.55,-0.7+rr*0.7); c.layers.set(1); bin.add(c); pile++;
+}
+
+// ---------- vision: render wrist cam to a target, classify garbage pixels ----------
+const VW=128, VH=72, GC=16, GR=6;
+const rtCam=new THREE.WebGLRenderTarget(VW,VH);
+const pix=new Uint8Array(VW*VH*4);
+const grid=new Array(GC*GR).fill(0);
+function aimNavCamera(){
+  // during DRIVE, point the hand camera forward-down along the road (rover frame)
+  arm.wcam.getWorldPosition(_cp);
+  const fwd=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
+  _tg.copy(_cp).addScaledVector(fwd,14); _tg.y=0.2;
+  arm.wcam.up.set(0,1,0); arm.wcam.lookAt(_tg);
+}
+const _cp=new THREE.Vector3(), _tg=new THREE.Vector3();
+function visionScan(){
+  if(state==="DRIVE") aimNavCamera();
+  arm.wcam.aspect=VW/VH; arm.wcam.updateProjectionMatrix();
+  renderer.setRenderTarget(rtCam); renderer.setViewport(0,0,VW,VH);
+  renderer.render(scene, arm.wcam);
+  renderer.readRenderTargetPixels(rtCam,0,0,VW,VH,pix);
+  renderer.setRenderTarget(null);
+  for(let i=0;i<grid.length;i++) grid[i]=0;
+  for(let y=0;y<VH;y++) for(let x=0;x<VW;x++){
+    const o=(y*VW+x)*4, r=pix[o],g=pix[o+1],b=pix[o+2];
+    const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+    const v=mx/255, s=mx===0?0:(mx-mn)/mx;
+    if(s>0.45 && v>0.45){
+      const col=Math.min(GC-1,(x*GC/VW)|0);
+      const row=Math.min(GR-1,((VH-1-y)*GR/VH)|0);   // row0=far(top), row GR-1=near(bottom)
+      grid[row*GC+col]++;
+    }
+  }
+  return grid;
+}
+
+// ---------- state ----------
+let roverX=0, roverZ=0, heading=0;
+let wheelV=[0,0,0,0], wheelSpin=[0,0,0,0];
+let armJ=[0,78,52,30,0,0], armJcur=[0,78,52,30,0,0], gripT=0, gripCur=0;  // 走行(下げ)姿勢
+let detSteer=0, detReady=0, detStr=0;
+const TRACK=HALF_W*2;
+let state="DRIVE", phase=0, phaseTimer=0, prevClosed=false;
+const PHASE_SEG=7;                      // network ticks per pick phase
+const GRAB_R=4.2;                       // arm reach: grab garbage within this of the tip
+let speed=1.3, running=true;
+
+// pick conductor — collect WHILE MOVING (never fully stops)
+function control(){
+  if(state==="DRIVE"){
+    phase=0;
+    if(garbage.every(g=>g.collected)){ state="DONE"; return 0; }
+    // a piece came within reach of the low front gripper -> grab on the move
+    const near=nearestGarbage(GRAB_R);
+    if(near){
+      state="PICK"; phase=2; phaseTimer=0; prevClosed=false;
+      heldG=near; near.held=true;           // lock the in-reach piece to the gripper
+      return speed*0.32;                     // slow down but keep rolling
+    }
+    return speed*0.6;                        // cruise; camera steers toward garbage
+  }
+  if(state==="PICK"){
+    phaseTimer++;
+    if(phaseTimer>=PHASE_SEG){ phaseTimer=0; phase++; if(phase>7){ phase=0; state="DRIVE"; } }
+    return speed*0.3;                        // keep moving while lifting / depositing
+  }
+  return 0;
+}
+
+// ---------- gripper attach / deposit (proximity, in world) ----------
+function nearestGarbage(maxd){
+  let best=null,bd=maxd*maxd;
+  for(const g of garbage){ if(g.collected||g.held) continue;
+    const dx=g.mesh.position.x-tipWorld.x, dy=g.mesh.position.y-tipWorld.y, dz=g.mesh.position.z-tipWorld.z;
+    const d=dx*dx+dy*dy+dz*dz; if(d<bd){bd=d;best=g;} }
+  return best;
+}
+let heldG=null;
+function gripPhysics(){
+  const closed=gripCur>0.5;
+  if(state==="PICK"){
+    if(closed && phase>=2 && !heldG){ heldG=nearestGarbage(6.0); if(heldG) heldG.held=true; }
+    if(heldG) heldG.mesh.position.copy(tipWorld);
+    if(!closed && prevClosed && heldG){
+      heldG.held=false; heldG.collected=true; scene.remove(heldG.mesh);
+      collected++; depositToBin(); heldG=null;
+    }
+  }
+  prevClosed=closed;
+}
+
+// ---------- networking ----------
+let inflight=false, stepWindow=0, lastRateT=performance.now();
+async function net(){
+  if(inflight) return; inflight=true;
+  try{
+    const g=visionScan();
+    const cmdSpeed=control();
+    const body=JSON.stringify({grid:g,cols:GC,rows:GR,speed:cmdSpeed,phase:phase,
+      steer_sign:STEER_SIGN, nav:(state==="DRIVE"?1:0)});
+    const r=await fetch(BASE+"/api/rover/drive",{method:"POST",body});
+    if(r.ok){
+      const s=await r.json();
+      for(let i=0;i<4;i++){ wheelV[i]=s.wheels[i].v; wheelSpin[i]=s.wheels[i].spin; }
+      armJ=s.joints; gripT=s.grip; detSteer=s.steer; detReady=s.ready; detStr=s.strength;
+      stepWindow++;
+    }
+  }catch(e){}
+  inflight=false;
+}
+async function roverReset(){
+  try{ await fetch(BASE+"/api/rover/reset"); }catch(e){}
+  roverX=0;roverZ=0;heading=0; wheelV=[0,0,0,0]; state="DRIVE"; phase=0; phaseTimer=0;
+  heldG=null; prevClosed=false; pile=0;
+  for(let i=bin.children.length-1;i>=0;i--){ if(bin.children[i].geometry.parameters.width===0.5) bin.remove(bin.children[i]); }
+  spawnGarbage();
+}
+
+// ---------- telemetry ----------
+const xnodesEl=document.getElementById('xnodes');
+const WN=["wheel0 FL","wheel1 FR","wheel2 RL","wheel3 RR"];
+WN.forEach((n,i)=>{const d=document.createElement('div');d.className='xnode';
+  d.innerHTML=`<span class="dot"></span><span class="nm">${n}</span><span class="bar"><i id="wb${i}"></i></span><b id="wv${i}" style="width:30px;text-align:right;color:#7ee0a0">0</b>`;
+  xnodesEl.appendChild(d);});
+const jchipsEl=document.getElementById('jchips');
+const JN=["j0","j1","j2","j3","j4","j5","grip"];
+JN.forEach((n,i)=>{const c=document.createElement('span');c.className='chip';c.id='jc'+i;c.textContent=n+":0";jchipsEl.appendChild(c);});
+function updateTele(){
+  for(let i=0;i<4;i++){ document.getElementById('wb'+i).style.width=Math.min(100,Math.abs(wheelV[i])*60)+'%';
+    document.getElementById('wv'+i).textContent=wheelV[i].toFixed(2); }
+  document.getElementById('steerV').textContent=detSteer.toFixed(2);
+  document.getElementById('strV').textContent=Math.round(detStr);
+  for(let i=0;i<6;i++) document.getElementById('jc'+i).textContent=JN[i]+":"+armJcur[i].toFixed(0);
+  document.getElementById('jc6').textContent="grip:"+gripCur.toFixed(1);
+  document.getElementById('phV').textContent=phase;
+  document.getElementById('distV').textContent=(roverX/2).toFixed(1)+" m";
+  document.getElementById('leftV').textContent=garbage.filter(g=>!g.collected).length;
+  document.getElementById('collV').textContent=collected;
+  document.getElementById('stateV').textContent=state;
+  document.getElementById('stateNote').textContent=
+    {DRIVE:"🚗 走行 — 手先カメラでゴミを探索/接近",PICK:"🤖 走行しながら把持→後部ビンへ投入",DONE:"✅ 全ゴミ回収完了"}[state];
+  // PiP overlays
+  document.getElementById('vdot').style.left=(50+detSteer*46)+"%";
+  document.getElementById('detlbl').textContent=detReady? "● GARBAGE LOCKED":"";
+  document.getElementById('navlbl').textContent= state==="DRIVE"?"NAV ▶":"PICK";
+}
+
+// ---------- main loop ----------
+const clock=new THREE.Clock();
+let stepAcc=0, stepsPerSec=13;
+function animate(){
+  const dt=Math.min(clock.getDelta(),0.05);
+  // integrate vehicle pose from wheel speeds (differential drive)
+  const vL=(wheelV[0]+wheelV[2])/2, vR=(wheelV[1]+wheelV[3])/2;
+  const fwd=(vL+vR)/2, omega=(vR-vL)/TRACK, K=6.0*speed;
+  heading+=omega*dt*K; roverX+=fwd*Math.cos(heading)*dt*K; roverZ+=-fwd*Math.sin(heading)*dt*K;
+  rover.position.set(roverX,0,roverZ); rover.rotation.y=heading;
+  for(let i=0;i<4;i++) wheelGroups[i].rotation.z=-wheelSpin[i]*D2R;
+  // smooth arm toward joint-Xinu angles
+  for(let i=0;i<6;i++) armJcur[i]+=(armJ[i]-armJcur[i])*Math.min(1,dt*12);
+  gripCur+=(gripT-gripCur)*Math.min(1,dt*12);
+  arm.set(armJcur,gripCur);
+  arm.tip.getWorldPosition(tipWorld);
+  gripPhysics();
+  // network/vision step
+  if(running){ stepAcc+=dt*stepsPerSec; if(stepAcc>=1){ stepAcc=0; net(); } }
+  updateTele();
+  if(document.getElementById('follow').checked) camTarget.lerp(new THREE.Vector3(roverX,2,roverZ),0.08);
+  const now=performance.now();
+  if(now-lastRateT>1000){ document.getElementById('rateV').textContent=stepWindow; stepWindow=0; lastRateT=now; }
+  updateCam();
+  // main view
+  const W=innerWidth,H=innerHeight;
+  renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); renderer.render(scene,camera);
+  // wrist cam PiP (follows hand orientation; in DRIVE it is the nav view)
+  const cw=300,ch=224,cx=W-cw-14,cy=H-ch-14;
+  arm.wcam.aspect=cw/ch; arm.wcam.updateProjectionMatrix();
+  renderer.setScissorTest(true); renderer.setScissor(cx,cy,cw,ch); renderer.setViewport(cx,cy,cw,ch);
+  renderer.render(scene,arm.wcam);
+  renderer.setScissorTest(false);
+  requestAnimationFrame(animate);
+}
+
+// ---------- input ----------
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize); resize();
+let drag=false,px=0,py=0;
+canvas.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;});
+addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{if(!drag)return;camTheta-=(e.clientX-px)*0.006;camPhi-=(e.clientY-py)*0.006;
+  camPhi=Math.max(0.18,Math.min(1.45,camPhi));px=e.clientX;py=e.clientY;});
+canvas.addEventListener('wheel',e=>{e.preventDefault();camR=Math.max(16,Math.min(95,camR+e.deltaY*0.03));},{passive:false});
+document.getElementById('play').onclick=function(){running=!running;this.textContent=running?"⏸ 一時停止":"▶ 再生";};
+document.getElementById('resetBtn').onclick=()=>roverReset();
+document.getElementById('speed').oninput=function(){speed=parseFloat(this.value);document.getElementById('speedV').textContent=speed.toFixed(1)+"×";};
+
+// ---------- boot ----------
+async function boot(){
+  try{ await fetch(BASE+"/api/rover/load"); }
+  catch(e){ document.getElementById('stateNote').textContent="サーバ未接続: python3 soft_xinu.py を起動してください"; }
+  spawnGarbage(); updateCam(); animate();
+}
+boot();
+</script>
+</body>
+</html>

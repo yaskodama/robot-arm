@@ -1,0 +1,32 @@
+// ============================================================
+//  ROVER WHEEL  —  1 車輪 = 1 Xinu ノード
+//  同じプログラムを 4 台の Xinu(wheel0..wheel3) にロードする。
+//  各 Xinu は自分の車輪の速度をスルーレート付きで保持・積分し、
+//  車輪の回転角 spin を更新する（描画用）。
+//  ブラウザ(ナビゲータ)が set_v(target) で目標速度を指令、
+//  4 台の v を合成して車体運動を作る（差動駆動）。
+// ============================================================
+
+class Wheel {
+  var v    = 0.;     // 現在の線速度 [unit/tick]
+  var tv   = 0.;     // 目標速度
+  var spin = 0.;     // 車輪回転角 [deg]（描画用）
+  var slew = 0.08;   // 加減速レート
+
+  method set_v(x) { tv = x; }
+  method get_spin() { reply(spin); }
+  method get_v()    { reply(v); }
+
+  method tick() {
+    var d = tv - v;
+    if (d >  slew)        { d = slew; }
+    if (d < (0.0 - slew)) { d = 0.0 - slew; }
+    v = v + d;
+    spin = spin + v * 36.;     // 進んだ距離に比例して車輪を回す
+    reply(v);
+  }
+
+  method reset() { v = 0.; tv = 0.; spin = 0.; reply(0); }
+}
+
+var w = new Wheel();

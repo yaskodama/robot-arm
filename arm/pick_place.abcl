@@ -1,0 +1,69 @@
+// ============================================================
+//  ENV 2: pick_place  —  ピック & プレース（A→B 搬送）
+//  9 フェーズの状態機械（フェーズ番号 ph と滞在カウンタ sub）。
+//  grip を閉じて持ち上げ、別位置で開いて置く。
+//  cnt で置き位置(base yaw)を少しずつずらし、ワークを一列に並べる。
+// ============================================================
+
+class Motor {
+  var a = 0.;
+  method goto(x) { a = x; }
+  method get()   { reply(a); }
+}
+
+class Controller {
+  var j0 = 0; var j1 = 0; var j2 = 0; var j3 = 0;
+  var j4 = 0; var j5 = 0; var grip = 0;
+  var seg = 16;      // 1 フェーズあたりの tick 数
+  var ph  = 0;       // 現在フェーズ 0..8
+  var sub = 0;       // フェーズ内カウンタ
+  var cnt = 0;       // 何個目を搬送中か（置き位置のずらしに使用）
+  var t   = 0;
+
+  method bind(a,b,c,d,e,f,g) {
+    j0=a; j1=b; j2=c; j3=d; j4=e; j5=f; grip=g;
+  }
+
+  method tick() {
+    t = t + 1;
+    // フェーズを 1 つ進める（floor 演算なしの整数カウンタ）
+    sub = sub + 1;
+    if (sub >= seg) {
+      sub = 0;
+      ph = ph + 1;
+      if (ph >= 9) {
+        ph = 0;
+        cnt = cnt + 1;
+        if (cnt >= 5) { cnt = 0; }
+      }
+    }
+
+    // 置き位置の base yaw を 1 個ごとに 14deg ずらす（横一列に整列）
+    var placeYaw = 12. + cnt * 14.;
+
+    var a0=0.; var a1=-10.; var a2=30.; var a3=-18.;
+    var a4=0.; var a5=0.;   var g=0.;
+
+    if (ph == 0) { a0=-35.; a1=2.;  a2=34.; a3=8.;  g=0.; } // ピック上空へ
+    if (ph == 1) { a0=-35.; a1=34.; a2=56.; a3=30.; g=0.; } // 降下
+    if (ph == 2) { a0=-35.; a1=34.; a2=56.; a3=30.; g=1.; } // 把持
+    if (ph == 3) { a0=-35.; a1=2.;  a2=34.; a3=8.;  g=1.; } // 持ち上げ
+    if (ph == 4) { a0=placeYaw; a1=2.;  a2=34.; a3=8.;  g=1.; } // 置き上空へ
+    if (ph == 5) { a0=placeYaw; a1=34.; a2=56.; a3=30.; g=1.; } // 降下
+    if (ph == 6) { a0=placeYaw; a1=34.; a2=56.; a3=30.; g=0.; } // 解放
+    if (ph == 7) { a0=placeYaw; a1=2.;  a2=34.; a3=8.;  g=0.; } // 退避
+    if (ph == 8) { a0=0.;  a1=-10.; a2=30.; a3=-18.; g=0.; }    // ホーム
+
+    send j0.goto(a0); send j1.goto(a1); send j2.goto(a2); send j3.goto(a3);
+    send j4.goto(a4); send j5.goto(a5); send grip.goto(g);
+    reply(t);
+  }
+
+  method reset() { t = 0; ph = 0; sub = 0; cnt = 0; reply(0); }
+}
+
+var j0 = new Motor(); var j1 = new Motor(); var j2 = new Motor();
+var j3 = new Motor(); var j4 = new Motor(); var j5 = new Motor();
+var grip = new Motor();
+var ctrl = new Controller();
+send ctrl.bind(j0,j1,j2,j3,j4,j5,grip);

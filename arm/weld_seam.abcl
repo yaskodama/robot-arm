@@ -1,0 +1,49 @@
+// ============================================================
+//  ENV 7: weld_seam  —  溶接シーム倣い（直線軌跡を往復）
+//  pos を 0..period で往復させ base yaw を -28..+28deg で走査、
+//  直線状のシームをなぞる。ブラウザは軌跡を残し火花を出す。
+// ============================================================
+
+class Motor {
+  var a = 0.;
+  method goto(x) { a = x; }
+  method get()   { reply(a); }
+}
+
+class Controller {
+  var j0 = 0; var j1 = 0; var j2 = 0; var j3 = 0;
+  var j4 = 0; var j5 = 0; var grip = 0;
+  var period = 120;
+  var pos = 0;
+  var dir = 1;
+  var t   = 0;
+
+  method bind(a,b,c,d,e,f,g) {
+    j0=a; j1=b; j2=c; j3=d; j4=e; j5=f; grip=g;
+  }
+
+  method tick() {
+    t = t + 1;
+    pos = pos + dir;                  // ピンポンで端点を折り返す
+    if (pos >= period) { pos = period; dir = 0 - 1; }
+    if (pos <= 0)      { pos = 0;      dir = 1; }
+    var u = pos / period;             // 0..1（int/int も浮動小数除算）
+
+    send j0.goto( -28. + 56. * u );   // シームに沿って走査
+    send j1.goto( 38. );
+    send j2.goto( 58. );
+    send j3.goto( 34. );
+    send j4.goto( 0. );
+    send j5.goto( 0. );
+    send grip.goto( 0. );
+    reply(t);
+  }
+
+  method reset() { t = 0; pos = 0; dir = 1; reply(0); }
+}
+
+var j0 = new Motor(); var j1 = new Motor(); var j2 = new Motor();
+var j3 = new Motor(); var j4 = new Motor(); var j5 = new Motor();
+var grip = new Motor();
+var ctrl = new Controller();
+send ctrl.bind(j0,j1,j2,j3,j4,j5,grip);

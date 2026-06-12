@@ -1,0 +1,75 @@
+// ============================================================
+//  ENV 4: palletize  —  パレタイズ（3x3 格子配置）
+//  整数カウンタ col/row(各 0..2) を直接インクリメントしてセルを進め、
+//  列 -> base yaw、行 -> 前後リーチ を計算してワークを格子状に並べる。
+//  「角度を計算して目標を作る」プログラマブル制御の例。
+// ============================================================
+
+class Motor {
+  var a = 0.;
+  method goto(x) { a = x; }
+  method get()   { reply(a); }
+}
+
+class Controller {
+  var j0 = 0; var j1 = 0; var j2 = 0; var j3 = 0;
+  var j4 = 0; var j5 = 0; var grip = 0;
+  var seg = 14;
+  var ph  = 0;
+  var sub = 0;
+  var col = 0;            // 列 0..2
+  var row = 0;            // 行 0..2
+  var t   = 0;
+
+  method bind(a,b,c,d,e,f,g) {
+    j0=a; j1=b; j2=c; j3=d; j4=e; j5=f; grip=g;
+  }
+
+  method tick() {
+    t = t + 1;
+    sub = sub + 1;
+    if (sub >= seg) {
+      sub = 0;
+      ph = ph + 1;
+      if (ph >= 8) {
+        ph = 0;
+        // 次のセルへ（col -> row の桁上がり）
+        col = col + 1;
+        if (col >= 3) {
+          col = 0;
+          row = row + 1;
+          if (row >= 3) { row = 0; }
+        }
+      }
+    }
+
+    // 列 -> 置き base yaw（左右）, 行 -> リーチ（手前/奥）
+    var pYaw = 14. + col * 16.;
+    var pj1  = 36. - row * 7.;       // 奥ほど肩を起こす
+    var pj2  = 58. - row * 5.;
+
+    var a0=0.; var a1=-10.; var a2=30.; var a3=-18.;
+    var a4=0.; var a5=0.;   var g=0.;
+
+    if (ph == 0) { a0=-36.; a1=2.;  a2=34.; a3=8.;  g=0.; } // ピック上空
+    if (ph == 1) { a0=-36.; a1=36.; a2=58.; a3=30.; g=0.; } // 降下
+    if (ph == 2) { a0=-36.; a1=36.; a2=58.; a3=30.; g=1.; } // 把持
+    if (ph == 3) { a0=-36.; a1=0.;  a2=30.; a3=6.;  g=1.; } // 持ち上げ
+    if (ph == 4) { a0=pYaw; a1=0.;  a2=30.; a3=6.;  g=1.; } // セル上空へ
+    if (ph == 5) { a0=pYaw; a1=pj1; a2=pj2; a3=28.; g=1.; } // 降下（計算リーチ）
+    if (ph == 6) { a0=pYaw; a1=pj1; a2=pj2; a3=28.; g=0.; } // 解放
+    if (ph == 7) { a0=pYaw; a1=0.;  a2=30.; a3=6.;  g=0.; } // 退避
+
+    send j0.goto(a0); send j1.goto(a1); send j2.goto(a2); send j3.goto(a3);
+    send j4.goto(a4); send j5.goto(a5); send grip.goto(g);
+    reply(t);
+  }
+
+  method reset() { t = 0; ph = 0; sub = 0; col = 0; row = 0; reply(0); }
+}
+
+var j0 = new Motor(); var j1 = new Motor(); var j2 = new Motor();
+var j3 = new Motor(); var j4 = new Motor(); var j5 = new Motor();
+var grip = new Motor();
+var ctrl = new Controller();
+send ctrl.bind(j0,j1,j2,j3,j4,j5,grip);
