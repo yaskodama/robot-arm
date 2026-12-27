@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Human Hand and a Robot Arm: Comparing the Same Tasks</title>
+<style>
+body{margin:0;background:#f6f7f9;color:#1d2330;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.75}
+header{background:#1f3a5f;color:#fff;padding:28px 20px}
+header h1{margin:0 auto;max-width:1060px;font-size:26px}
+header p{margin:8px auto 0;max-width:1060px;opacity:.9}
+main{max-width:1060px;margin:0 auto;padding:10px 20px 50px}
+section{background:#fff;border-radius:10px;padding:18px 20px;margin:22px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{margin:0 0 6px;font-size:21px;color:#1f3a5f}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.pair.one{grid-template-columns:1fr}
+@media(max-width:760px){.pair{grid-template-columns:1fr}}
+figure{margin:0}
+video{width:100%;border-radius:8px;background:#000;display:block}
+figcaption{font-size:14px;margin-top:6px}
+.tag{display:inline-block;font-size:12px;font-weight:bold;padding:1px 9px;border-radius:10px;margin-right:6px;color:#fff}
+.hand{background:#d9822b}.robot{background:#2b7bd9}
+.ok{color:#1a7f37;font-weight:bold}.ng{color:#b42318;font-weight:bold}
+table{border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{border:1px solid #d6dbe3;padding:4px 10px;text-align:left}
+th{background:#eef2f7}
+small{color:#5b6576}
+a{color:#1f5fbf}
+.langsw{position:absolute;top:10px;right:12px;z-index:50;display:flex;gap:0;border:1px solid #8cc4ff;border-radius:16px;overflow:hidden;font-size:13px;background:#1f3a5f}.langsw a{padding:4px 12px;color:#8cc4ff;text-decoration:none}.langsw a.on{background:#8cc4ff;color:#1b2029;font-weight:bold}header{padding-right:150px}
+</style></head><body>
+<nav class="langsw"><a href="index.html" data-l="ja">日本語</a><a href="index.en.html" data-l="en" class="on">English</a></nav><script>(function(){var K="kodamalab.lang",C="en",s=null;try{s=localStorage.getItem(K)}catch(e){}var q=new URLSearchParams(location.search).get("lang");if(q==="ja"||q==="en"){s=q;try{localStorage.setItem(K,q)}catch(e){}}if(!s)s=(navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en";if(s!==C){location.replace((s==="en"?"index.en.html":"index.html")+location.hash);return}document.querySelectorAll(".langsw a").forEach(function(a){a.onclick=function(){try{localStorage.setItem(K,a.dataset.l)}catch(e){}}})})();</script>
+<header><h1>A human hand and a robot arm: comparing the same tasks</h1>
+<p>We had a 6-axis robot arm on a desk (DOFBOT, controlled by Xinu on a Raspberry Pi 5) do the same tasks a person did by hand, and placed the videos side by side. This is a record from 26 December 2026.</p></header>
+<main>
+
+<section>
+<h2>1. Picking up a cube and placing it on a stand</h2>
+<p><b>Recreations in virtual space:</b> <a href="cg_hand.html">Picking up a cube by hand and placing it on a box (21 hand points read from the video and recreated in 3D) (Japanese)</a> / <a href="cg_robot.html">The same task with a robot arm (CG) (Japanese)</a> / <a href="cg.html">Robot-arm motion (recreated in 3D from the joint record) (Japanese)</a></p>
+<p>A cube 3 cm on a side is placed on a stand 8–10 cm high. The person picks it up with their fingers and places it; the arm picks up the cube in front of it from above, turns 60° to the side, and releases it over the stand.</p>
+<div class="pair">
+<figure><video src="v/cube_hand5.mp4" poster="v/cube_hand5.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">Human hand</span>Picking it up with the fingers and placing it on a box (30 s).</figcaption></figure>
+<figure><video src="v/cube_robot3.mp4" poster="v/cube_robot3.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm</span>Grasp → lift → turn → release on the stand → return (75 s). <span class="ok">Ran to the end</span>. The gripper angle while carrying is 137 (144–145 when empty), so it carries the cube while holding it.</figcaption></figure>
+</div>
+<table><tr><th>Time</th><th>Arm motion</th><th>Joint angles (base, shoulder, elbow, wrist, wrist rotation, gripper)</th></tr>
+<tr><td>11 s</td><td>Directly above the cube</td><td>90 80 24 8 90 29</td></tr>
+<tr><td>15 s</td><td>Descends</td><td>90 61 23 17 90 29</td></tr>
+<tr><td>22 s</td><td>Grasps and lifts straight up</td><td>90 78 23 8 90 137</td></tr>
+<tr><td>31 s</td><td>Turns toward the stand</td><td>149 79 49 49 90 137</td></tr>
+<tr><td>38 s</td><td>Above the stand</td><td>149 76 6 81 90 137</td></tr>
+<tr><td>41 s</td><td>Releases</td><td>149 75 6 81 90 30</td></tr>
+<tr><td>50 s</td><td>Returns</td><td>90 80 49 51 90 30</td></tr></table>
+<p><small>On the first run, the arm's board stopped responding right after grasping (it recovered after a power cycle). From the second run on, the gripper is loosened slightly after grasping, and lifting and turning are done separately and slowly.</small></p>
+</section>
+
+<section>
+<h2>1-2. The same task in virtual space (CG videos)</h2>
+<p>The left video recreates the human hand in 3D from 21 hand points read from the video; the right one has a robot arm (same dimensions as the DOFBOT) do the same task in the same scene. Both are seen from the same camera position as the video.</p>
+<div class="pair">
+<figure><video src="v/cg_hand_cam.mp4" poster="v/cg_hand_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">Human hand (CG)</span>Picking it up with the fingers and placing it on a box (22 s). <a href="cg_hand.html">Page that plays it alongside the video (Japanese)</a></figcaption></figure>
+<figure><video src="v/cg_robot_cam.mp4" poster="v/cg_robot_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm (CG)</span>Grasping from above and placing it on a box (47 s). <a href="cg_robot.html">Page with the joint angles (Japanese)</a></figcaption></figure>
+</div>
+<h3>Running the real arm with the same procedure as the CG</h3>
+<p>The joint angles and timing computed in CG were sent to the real arm as they were. It grasped the cube and placed it on the box (26 December 2026).</p>
+<div class="pair">
+<figure><video src="v/cube_robot_cg.mp4" poster="v/cube_robot_cg.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm (real arm)</span>Recorded with the Mac camera (50 s). <a href="cg_robot.html">Page that plays it alongside the CG (Japanese)</a></figcaption></figure>
+<figure><video src="v/cg_robot_side.mp4" poster="v/cg_robot_side.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm (CG)</span>The CG with the same angles and the same timing, seen from the side (47 s)</figcaption></figure>
+</div>
+<p><small>The cube was placed 18 cm from the center of the base (in the base-95° direction), and the box 24 cm away (in the 122° direction). The first CG used the same positions as the human-hand video (the box at 41 cm, out of reach), but the CG was changed to the same positions as the real arm.</small></p>
+<h3>Another try with a different stand (demonstration → CG)</h3>
+<p>We changed the stand to a blue book (about 2.4 cm high), filmed the human demonstration again, and turned it into CG in the same way. The top video is the CG of the human hand; the bottom is the CG of a robot arm doing it in the same scene. Both are seen from the same camera position as the video. The cube's starting position and its place on the stand are positions read from the demonstration video.</p>
+<div class="pair one">
+<figure><video src="v/cg_hand2_cam.mp4" poster="v/cg_hand2_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">Human hand (CG)</span>Picking it up with the fingers and placing it on the stand (the book) (17 s). <a href="cg_hand2.html">Page that plays it alongside the video (Japanese)</a></figcaption></figure>
+<figure><video src="v/cg_robot2_cam.mp4" poster="v/cg_robot2_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm (CG)</span>Grasping from above and placing it on the stand (the book) (31 s). The cube is at base 102°, 24 cm; the spot on the stand is at 145°, 26 cm. <a href="cg_robot2.en.html">Page with the joint angles</a></figcaption></figure>
+</div>
+<h3>With two cubes (demonstration → hand CG → arm CG)</h3>
+<p>Next, we did the same with two cubes, blue and green. We filmed a person placing the blue cube at the back of the stand first and then the green cube to the left of the blue one (top), recreated that hand motion in CG (middle), and made a CG of a robot arm carrying the two cubes in the same scene (bottom). The arm CG is used to check whether the experiment can be done with the real arm. We checked that both cubes are within reach, that the joint angles stay within range, and that when the second cube is lowered, the open gripper does not hit the first one (we rotated the wrist so that the gripper opens at a right angle to the row of the two cubes).</p>
+<div class="pair one">
+<figure><video src="v/cube2_hand7.mp4" poster="v/cube2_hand7.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">Human hand (live video)</span>Demonstration placing blue, then green, on the stand (the book) (30 s)</figcaption></figure>
+<figure><video src="v/cg_hand3_cam.mp4" poster="v/cg_hand3_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">Human hand (CG)</span>Recreated from 21 hand points read from the video (30 s). <a href="cg_hand3.en.html">Page that plays it alongside the video</a></figcaption></figure>
+<figure><video src="v/cg_robot3_cam.mp4" poster="v/cg_robot3_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm (CG)</span>Grasping blue, then green, from above and placing them side by side on the stand (51 s). <a href="cg_robot3.en.html">Page that plays all three side by side, with the joint angles and a table checking "can the experiment be done with the real arm?"</a></figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>2. Receiving a white ring and putting it on a finger</h2>
+<p>The person grasps the ring with one hand and slips it onto a finger of the other hand. The arm takes the ring in its gripper, holds it out, and releases it once the person has put a finger through it.</p>
+<div class="pair">
+<figure><video src="v/ring_hand1.mp4" poster="v/ring_hand1.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">Human hand</span>1st try (40 s)</figcaption></figure>
+<figure><video src="v/ring_hand2.mp4" poster="v/ring_hand2.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">Human hand</span>2nd try (40 s)</figcaption></figure>
+<figure><video src="v/ring_robot1.mp4" poster="v/ring_robot1.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm</span>1st try (50 s). <span class="ng">Could not grasp the ring</span> (the gripper did not close enough).</figcaption></figure>
+<figure><video src="v/ring_robot2.mp4" poster="v/ring_robot2.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm</span>2nd try (50 s). The gripper closed harder, but the thin ring easily slips at the fingertips; there is still work to do.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>3. Moving a teddy bear's paw up and down</h2>
+<p>The arm's gripper lightly held the stuffed bear's paw and moved it up and down three times while keeping the fingertips level. You can see the gold-embroidered paw pad moving up and down.</p>
+<div class="pair one">
+<figure><video src="v/bear_robot.mp4" poster="v/bear_robot.jpg" controls playsinline preload="none" style="max-width:640px"></video>
+<figcaption><span class="tag robot">Robot arm</span>Moving the bear's paw up and down (30 s)</figcaption></figure>
+</div>
+<p><small>A page where you move an on-screen bear with your hand in front of the camera: <a href="/handbear/">A stuffed bear you move with your hand (Japanese)</a></small></p>
+</section>
+
+<p><small><a href="/">To the Kodama Laboratory top page (Japanese)</a></small></p>
+<section>
+<h2>4. Placing the cube on the stand (the book) with the real arm (two cameras + real-time CG)</h2>
+<p>In the same scene as the demonstration CG, we had the real arm place the cube on the stand (a blue book). The positions of the cube and the stand were not given in advance; the arm searches for them with the camera at its tip. The stand was found as "the area that appears blue" (base 145°, 24.9 cm), and the cube was grasped after refining its position from directly above and confirming it with one more image (base 87°, 20.7 cm). While the arm moves, the real arm's joint angles are read every 0.1 s and shown in the CG.</p>
+<div class="pair one">
+<figure><video src="v/cube_robot_live.mp4" poster="v/cube_robot_live.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Robot arm (real arm + CG)</span>Top: recorded with the Mac camera; bottom: CG built from the joint angles at the same moment (82 s). <span class="ok">The cube ended up on the stand</span> (26 December 2026, 12:21).</figcaption></figure>
+</div>
+<table><tr><th>Time</th><th>Motion</th></tr>
+<tr><td>5–12 s</td><td>Searches for the stand (the blue book) with the wrist camera → found at the first spot (95% blue)</td></tr>
+<tr><td>16–40 s</td><td>Searches for the cube, refines its position from directly above, and confirms with one more image</td></tr>
+<tr><td>43–52 s</td><td>Descends, grasps (gripper read-back 139 = holding), and lifts</td></tr>
+<tr><td>58–72 s</td><td>Turns toward the stand, lowers onto the stand, and releases</td></tr>
+<tr><td>75–80 s</td><td>Checks from above and returns straight</td></tr></table>
+<p><small>When a failure looks likely (missed grasp, lost sight of the target, missed placement), the arm sends only the log and numbers to an LLM (Claude), gets advice, and continues after shifting the grasp or placement position (no video is sent outside). This time the cube was placed on the first try, but the final check (whether the area around the cube is blue) wrongly judged it "not placed", and the query to the LLM at that moment also failed because of a bug in the program. Both were fixed, and in runs after the fix we confirmed that the LLM's advice (e.g., "In the Mac video the cube is around base 106°, so shift the search position by 2 cm") comes back and is reflected in the motion. The gripper servo stopped twice, and each time the power was cycled.</small></p>
+</section>
+
+<section id="explain">
+<h2>5. Detailed explanation of the whole process</h2>
+<p>We proceeded in the order "human demonstration → virtual space (CG) → real arm". For each stage, we describe what was taken as input and what was produced as output.</p>
+
+<h3>5-1. Filming the human demonstration</h3>
+<p>With the Mac camera (on the floor, about 17 cm high), we recorded 60 s of a person picking up a cube with their fingers and placing it on the stand (a blue book). The 18–48 s portion, in which the hand is visible, was cut out and used as the demonstration.</p>
+
+<h3>5-2. Turning the demonstration into numbers</h3>
+<ul>
+<li><b>Hand</b>: The video was split into 15 frames per second, and 21 hand-joint points were read with MediaPipe (processed entirely on the Mac). From 5.5 to 17.8 s, when the hand was visible, they were read in every frame.</li>
+<li><b>Cube</b>: The image of the cube in the first frame was used as a template; in each frame the most similar spot was searched for to track its position. Where the fingers hid it, the position was filled in from the positions before and after and by eye.</li>
+<li><b>Camera and stand</b>: The camera's height and downward angle were computed from the apparent size of the cube (3 cm on a side). The stand's height (2.4 cm) was computed from the apparent thickness of the book's front edge.</li>
+<li><b>Motion segments</b>: pick up at 9.5 s, place at 15.3 s, release the hand at 17.2 s.</li>
+</ul>
+
+<h3>5-3. Recreating it in virtual space (hand CG)</h3>
+<p>The 21 points read from the video drive a 3D hand, and while it is pinching, the cube is attached to the fingertips and carried. Using images that overlay the video and the CG half and half, we adjusted position and scale until the fingertips, the stand and the placement spot matched.</p>
+
+<h3>5-4. Replacing the hand with a robot arm (arm CG)</h3>
+<p>In the same scene, a DOFBOT (same dimensions as the real arm) was placed instead of the hand. For each point of "directly above the cube → descend → grasp → lift → turn toward the stand → lower → release", the joint angles were computed by inverse kinematics. We confirmed that every angle is within the servos' range of motion.</p>
+
+<h3>5-5. Running the real arm (two cameras + real-time CG)</h3>
+<p>On the real arm, the positions of the cube and the stand are not given in advance. The arm moves while searching with its camera.</p>
+<table><tr><th>Stage</th><th>What is used</th><th>What it does</th></tr>
+<tr><td>Find the stand</td><td>Wrist camera</td><td>Looks in order starting from the direction where the stand was in the demonstration CG, and identifies the book by "the fraction that appears blue" (95% for the book, 0% for the paper on the floor). The center of the blue area becomes the placement spot.</td></tr>
+<tr><td>Find the cube</td><td>Wrist camera</td><td>Looks around in order of closeness to where it was found last time. Once found, the arm moves directly above it and closes in by 45% of the offset each step (moving the full amount made it swing left and right). When the offset is under 1.2 cm, it takes one more image to confirm.</td></tr>
+<tr><td>Grasp</td><td>Gripper-angle read-back</td><td>Judges by the gripper angle after closing: 120–141 means "holding", 143–145 means "missed" (search again without lifting), and staying around 30 means "gripper servo failure" (abort).</td></tr>
+<tr><td>Carry and place</td><td>Inverse kinematics</td><td>Lowers to the stand's height + 3 cm and releases. Each move takes 2 s or more so that the board does not stop.</td></tr>
+<tr><td>Check</td><td>Wrist camera</td><td>Looks from directly above, and judges "on the stand" if the area around the cube's white face is blue (the book).</td></tr>
+<tr><td>Show</td><td>Joint angles</td><td>Writes out the angles every time it moves, and the on-screen CG moves accordingly (real-time CG). The bottom half of the video above is CG rebuilt from that record.</td></tr>
+<tr><td>When in trouble</td><td>LLM (Claude)</td><td>When a missed grasp, a lost target or a missed placement occurs, it sends the situation as text and numbers, gets advice, and changes the next move accordingly (Section 6).</td></tr></table>
+</section>
+
+<section id="ai">
+<h2>6. How the generative AI thought and decided</h2>
+<p>In this experiment, the generative AI (Claude) worked in two roles. One is the role of <b>a developer who writes the program, looks at failures and fixes them</b>. The other is <b>a watcher that gives advice when the arm is in trouble</b>, called from the running program.</p>
+
+<h3>6-1. Claude as developer: deciding the next step from failure records</h3>
+<p>Claude looked at the arm's joint read-back, the camera images and the motion logs, inferred the causes, and fixed the program. The main decisions and their grounds are as follows.</p>
+<table><tr><th>What happened</th><th>Claude's assessment (grounds)</th><th>What was decided</th></tr>
+<tr><td>Closes the gripper in mid-air</td><td>It was grasping without confirming the cube (pointed out by the professor).</td><td>Confirm twice with the wrist camera before grasping. If it misses, do not lift.</td></tr>
+<tr><td>Misses the stand's position</td><td>Measuring height by moving the camera up and down gives 3–6 cm even on the floor, so it is unreliable (measured).</td><td>Search by "appearance" instead of height. At first by the strength of the texture, and after the stand became a book, by its blue color.</td></tr>
+<tr><td>The board stops</td><td>Just before it stopped, a program from another run was still alive and the commands were colliding (process list).</td><td>Add a lock so that only one runs at a time. Do not keep waiting for a reply during cleanup.</td></tr>
+<tr><td>The gripper does not close</td><td>The other 5 joints move, and only the gripper read-back stays at 29 (reproduced in a standalone test).</td><td>Distinguish it from "missed" and stop as "gripper servo failure". Ask the professor to cycle the power.</td></tr>
+<tr><td>It was placed, but judged "not placed"</td><td>Looking at the area around the red picture, it was looking at the cube's own white face (10–19% blue around it).</td><td>Find the whole white-face blob, and judge by the blue around it (94% on the stand, 0% on the floor).</td></tr>
+<tr><td>Reported success, but the cube had fallen to the floor</td><td>The Mac camera's check was too lenient: a cube that fell in front appeared to overlap the box (Claude checked the video by eye).</td><td>Do not trust the program's "success" as is; confirm it in the video before reporting.</td></tr></table>
+<p>In short, Claude gave priority to "measuring and confirming" before "fixing by guesswork". It confirmed causes with standalone tests, read-back values, overlaid images, process lists and so on, before deciding how to fix them.</p>
+
+<h3>6-2. Claude as watcher: giving advice during a run</h3>
+<p>The arm program queries Claude when something goes wrong. It sends <b>only text and numbers</b>; the camera video does not leave the machine.</p>
+<ul>
+<li><b>What is sent</b>: the event (missed grasp / lost target / missed placement), the numbers at that moment (gripper read-back, positions of the cube and stand, fraction of blue around it, etc.), the adjustments so far, and the last 25 lines of the motion log.</li>
+<li><b>Possible actions</b>: one of search again / shift the grasp position / grasp lower / shift the placement spot. Shifts are limited to 2 cm and 5°, and the program also clips them at those limits. The LLM never drives the motors directly.</li>
+<li><b>Form of the answer</b>: it returns JSON with "action, amount, reason (one sentence in Japanese)", and the reason is shown in the yellow box on screen.</li>
+</ul>
+<p>The table below shows the actual queries and answers from a run (12:28) that tried to move the cube on the stand back to the floor. In this run, the wrist camera kept losing sight of the cube on the book.</p>
+<table><tr><th>Time</th><th>Situation</th><th>Claude's answer (original, translated)</th><th>Action</th></tr>
+<tr><td>39 s</td><td>Lost sight of it once while refining the position</td><td>"It has only been lost once, and there is no evidence yet that the cube's position has shifted, so I will search again without adjusting."</td><td>Search again</td></tr>
+<tr><td>82 s</td><td>Lost it a second time</td><td>"There is still no evidence that the cube has shifted, nor any clue to decide which way to shift, so I will search again without adjusting."</td><td>Search again</td></tr>
+<tr><td>115 s</td><td>Lost it three times in a row</td><td>"While refining the position the base angle moved from 145° to 133°, so I judge that the cube is slightly offset in that direction and will shift the search position slightly."</td><td>Shift +1.5 cm</td></tr>
+<tr><td>143 s</td><td>Lost it even after shifting</td><td>"In the search shifted to the + side, the base angle reached 148° and the cube was lost right away... I will search with a small shift in the opposite direction."</td><td>Shift −1.5 cm</td></tr>
+<tr><td>172 s</td><td>Still not found</td><td>"In the Mac video the cube is around base 106°... I will shift further to the − side by the 2 cm limit and search."</td><td>Shift −2 cm</td></tr></table>
+<p><b>What was good about its judgment</b>: While there was little evidence it changed nothing, and only after the same failure had happened three times in a row did it decide which way to shift, using the angle changes left in the log as a clue. When the previous action did not work, it tried the opposite direction. Every change was small, and it explained its reasons by citing numbers from the log it had been sent.</p>
+<p><b>Where its judgment went wrong</b>: For the last two queries, it relied on "base 106° in the Mac video", which appeared in the log. But the Mac camera's calibration has a large error (135 pixels), and the cube was actually on the book (base 145°). The LLM cannot check by itself how trustworthy the numbers it receives are. In the future, untrustworthy values need to be marked as such when sent.</p>
+<p><b>Division of roles</b>: Fast decisions such as searching, grasping and checking are handled by the program using the cameras and the read-back. The LLM handles only the slow decision of "what to change when the same failure keeps happening". Since one query takes a few seconds, we chose this division.</p>
+</section>
+
+<section id="cube2">
+<h2>7. Placing two cubes on the stand with the real arm (demonstration → hand CG → arm CG → real arm)</h2>
+<p>With two cubes, blue and green, we went through the same flow as Sections 1–6 once more. We filmed the human demonstration (end of Section 1-2), checked with the hand CG and the arm CG whether the experiment could be done with the real arm, and then had the real arm carry the two cubes. The real arm searches for the stand and the cubes with its wrist camera (the cubes are distinguished by the color of their top face), shows its motion in CG in real time, and asks the generative AI for advice when in trouble. <b>Both the blue and the green cube ended up on the stand</b> (26 December 2026, 14:51). Because the arm's board stopped partway through, there are two videos.</p>
+<div class="pair one">
+<figure><video src="v/cube2_robot_live1.mp4" poster="v/cube2_robot_live1.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Real arm + CG</span>Run 1: blue to the stand (2× speed, 75 s). Top: the Mac camera; bottom: CG built from the joint angles at the same moment.</figcaption></figure>
+<figure><video src="v/cube2_robot_live2.mp4" poster="v/cube2_robot_live2.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Real arm + CG</span>Run 2: after cycling the power, green to the stand (2× speed, 90 s). The green cube landed at the back left of the stand. The program wrongly judged it "not placed", so we stopped it before it tried again.</figcaption></figure>
+</div>
+<p>A page that plays the demonstration, the hand CG and the arm CG side by side, and summarizes the table of CG checks, the real-arm results, what went wrong, and the generative AI's decisions: <a href="cg_robot3.en.html">Placing two cubes on a stand (human demonstration → hand CG → arm CG → real arm)</a></p>
+</section>
+
+<section id="cube2cam">
+<h2>8. Again with two cameras (demonstration → hand CG → arm CG → real arm, filmed with three cameras)</h2>
+<p>We re-filmed the human demonstration with two cameras, one in front of the arm (camera 1) and one behind it (camera 2), made the hand CG and the arm CG as in Section 7 (the stand turned out to be a little far, so it was moved about 5 cm closer), and then ran the task on the real arm. The real run was recorded in four panes: camera 1, camera 2, the arm's wrist camera, and CG at the same moment. <b>Both the blue and the green cube ended up on the stand</b> (December 27, 2026, 1:19 a.m.). We also kept an honest record of missing the blue cube in a dark room, the gripper servo stopping (power cycled), and the wrong "not on the stand" judgment after the second cube.</p>
+<div class="pair one">
+<figure><video src="v/cube2cam_real.mp4" poster="v/cube2cam_real.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">Real arm + CG</span>2× speed, 2 min 28 s. Top left: camera 1; top right: camera 2; bottom left: wrist camera; bottom right: CG.</figcaption></figure>
+</div>
+<p>A page summarizing the demonstration, hand CG, arm CG and real-arm videos, the results, the generative AI's advice, and what went wrong: <a href="cube2cam.en.html">From a two-camera human demonstration to the real arm</a></p>
+</section>
+
+</main></body></html>

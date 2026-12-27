@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>実験モニタ：二台のカメラで立方体を箱へ</title>
+<style>body{margin:0;background:#111;color:#eee;font-family:"Hiragino Sans",sans-serif}
+#top{display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:10px;height:calc(100vh - 230px)}
+.p{position:relative;background:#000;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.p img{max-width:100%;max-height:100%;object-fit:contain}.lab{position:absolute;left:8px;top:6px;background:rgba(0,0,0,.65);padding:3px 10px;border-radius:6px;font-weight:bold}
+#right{display:grid;grid-template-rows:1fr 1fr;gap:10px}#step{font-size:30px;font-weight:bold;color:#ffd84a;padding:4px 14px}
+#log{font-family:Menlo,monospace;font-size:14px;padding:0 14px;white-space:pre;height:170px;overflow:hidden;color:#bfe}
+.live{color:#f55}</style></head><body>
+<div id="top"><div class="p"><img id="mac"><span class="lab"><span class="live">●</span> Mac のカメラ（ライブ）</span></div>
+<div id="right"><div class="p"><img id="wr"><span class="lab">手先のカメラ（最新）</span></div><div class="p"><img id="sn"><span class="lab">解析（判断の根拠）</span></div></div></div>
+<div id="step">待機中</div><div id="log"></div>
+<script>
+const B='runs/current/';const $=id=>document.getElementById(id);
+function swap(el,u){const i=new Image();i.onload=()=>{el.src=i.src};i.src=u+'?t='+Date.now();}
+setInterval(()=>swap($('mac'),'runs/live/latest.jpg'),150);
+setInterval(()=>{swap($('wr'),B+'wrist.jpg');swap($('sn'),B+'snap.jpg');},800);
+setInterval(()=>fetch(B+'status.json?t='+Date.now()).then(r=>r.json()).then(s=>{$('step').textContent=s.step+'　（'+s.t+' 秒）';$('log').textContent=s.log.join('\n');}).catch(()=>{}),500);
+</script></body></html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From a two-camera human demonstration to the real arm: placing two cubes on a stand</title>
+<style>
+html,body{margin:0;background:#1b2029;color:#eef;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:12px 18px}h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+#wrap{display:grid;grid-template-columns:1fr;gap:10px;padding:0 12px;max-width:min(900px,calc((100vh - 110px) * 16 / 27));margin:0 auto}   /* 上下に並べる */
+.pane{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9}
+.pane canvas,.pane video{width:100%;height:100%;display:block}
+.lab{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);padding:2px 10px;border-radius:6px;font-size:13px;font-weight:bold;z-index:2}
+#bar{padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+button{padding:6px 14px;font-size:14px;border-radius:6px;border:1px solid #888;background:#f4f4f4;color:#111;cursor:pointer}
+#play{background:#ffcf4a;font-weight:bold}
+input[type=range]{width:320px}
+#info{padding:0 14px 6px;font-size:14px}#info b{color:#ffd84a}
+table{border-collapse:collapse;font-size:13px;margin:4px 14px 12px}td,th{border:1px solid #3a4352;padding:3px 9px}tr.on td{background:#2f4a6b}
+p.note{padding:0 14px;font-size:13px;opacity:.85}a{color:#8cc4ff}
+.real{max-width:900px;margin:18px auto;padding:0 12px}.real h2{font-size:18px;margin:18px 0 8px;border-left:4px solid #ffcf4a;padding-left:8px}.real h3{font-size:15px;margin:12px 0 4px;color:#ffd84a}.real ul{font-size:14px;line-height:1.7;padding-left:20px}.real td{vertical-align:top}.real p{font-size:14px;line-height:1.7}.realv video{width:100%;max-width:560px;margin:0 auto;border-radius:8px;background:#000;display:block}.cap{font-size:13px;opacity:.9}.ok{color:#7ee787}.real table{margin:8px 0}.real .note{padding:0}
+.lab b{color:#ffd84a}
+.sum{background:#24344a;border-left:4px solid #ffcf4a;padding:10px 14px;border-radius:6px;font-size:14px;line-height:1.7}
+.toc{font-size:14px;line-height:1.8;margin:10px 0 0;padding-left:22px}
+.flow{display:grid;grid-template-columns:1fr;gap:14px;max-width:640px;margin:0 auto}.flow figure{margin:0}.flow video{width:100%;border-radius:8px;background:#000}.flow figcaption{font-size:13px;line-height:1.6;margin-top:4px}
+.ok{color:#7ee787}
+.langsw{position:absolute;top:10px;right:12px;z-index:50;display:flex;gap:0;border:1px solid #8cc4ff;border-radius:16px;overflow:hidden;font-size:13px}.langsw a{padding:4px 12px;color:#8cc4ff;text-decoration:none}.langsw a.on{background:#8cc4ff;color:#1b2029;font-weight:bold}header{padding-right:150px}
+</style>
+<style>.flow{max-width:760px}.cap2{font-size:12px;opacity:.8}td.n{text-align:right;white-space:nowrap}</style>
+</head><body>
+<nav class="langsw"><a href="cube2cam.html" data-l="ja">日本語</a><a href="cube2cam.en.html" data-l="en" class="on">English</a></nav><script>(function(){var K="kodamalab.lang",C="en",s=null;try{s=localStorage.getItem(K)}catch(e){}var q=new URLSearchParams(location.search).get("lang");if(q==="ja"||q==="en"){s=q;try{localStorage.setItem(K,q)}catch(e){}}if(!s)s=(navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en";if(s!==C){location.replace((s==="en"?"cube2cam.en.html":"cube2cam.html")+location.hash);return}document.querySelectorAll(".langsw a").forEach(function(a){a.onclick=function(){try{localStorage.setItem(K,a.dataset.l)}catch(e){}}})})();</script>
+<header><h1>From a two-camera human demonstration to the real arm: placing two cubes (blue, green) on a stand (a book)</h1>
+<p>We filmed a human demonstration with two cameras → reproduced the hand motion in CG → replaced the hand with a robot arm in CG to check that the experiment is feasible → ran it on the real arm (DOFBOT) while filming with three cameras and taking advice from a generative AI (Claude).</p></header>
+<section class="real" id="summary">
+<div class="sum"><b>Summary</b>: We added a second camera (camera 1 in front of the arm, camera 2 behind it) and repeated <a href="cg_robot3.en.html">the previous run (December 26)</a>. From a demonstration in which a person puts the blue cube and then the green cube on the stand (①), we made the hand CG (②) and the arm CG (③), and finally the real arm put both cubes on the stand (④, <b class="ok">December 27, 2026, 1:19 a.m.</b>, 4 min 34 s after the start). The real arm looks for the stand and the cubes with its wrist camera; when something goes wrong it sends only numbers and log text to the generative AI and takes its advice (no video leaves the computer).</div>
+<ol class="toc">
+<li><a href="#flow">The whole flow in videos (① → ④)</a></li>
+<li><a href="#real">④ Results on the real arm</a></li>
+<li><a href="#ai">Advice from the generative AI</a></li>
+<li><a href="#fail">What went wrong and what we fixed</a></li>
+<li><a href="#diff">Differences from the previous run (one camera)</a></li>
+<li><a href="#pages">Interactive pages</a></li>
+</ol>
+</section>
+<section class="real" id="flow">
+<h2>The whole flow in videos</h2>
+<div class="flow">
+<figure><video src="v/cube2cam_demo.mp4" poster="v/cube2cam_demo.jpg" controls playsinline preload="metadata"></video><figcaption><b>① Human demonstration (real video, two cameras, 46 s)</b>: left, camera 1 (in front of the arm, just above the floor); right, camera 2 (behind the arm). Starting with both cubes on the floor, the person puts the blue cube and then the green cube on the stand.</figcaption></figure>
+<figure><video src="v/cube2cam_hand9_cg.mp4" poster="v/cube2cam_hand9_cg.jpg" controls playsinline preload="metadata"></video><figcaption><b>② Hand CG (46 s)</b>: top, camera 1 and camera 2; bottom, the CG. The 21 hand landmarks are read from every frame of camera 1 (MediaPipe, processed only on the Mac) and a 3D hand moves the same way. The cube positions are also read from the video.</figcaption></figure>
+<figure><video src="v/cube2cam_robot4_cg.mp4" poster="v/cube2cam_robot4_cg.jpg" controls playsinline preload="metadata"></video><figcaption><b>③ Arm CG (51 s)</b>: top, the real video and the hand CG; bottom, the CG with the hand replaced by a DOFBOT (same dimensions as the real arm). Joint angles come from inverse kinematics. Because the stand turned out to be a little far, it was moved about 5 cm toward the arm after the demonstration, and the plan was recomputed for that position.</figcaption></figure>
+<figure><video src="v/cube2cam_real.mp4" poster="v/cube2cam_real.jpg" controls playsinline preload="metadata"></video><figcaption><b>④ Real arm (2× speed, 2 min 28 s)</b>: top left, camera 1; top right, camera 2; bottom left, <b>the arm's wrist camera</b> (the individual pictures the arm took, joined together); bottom right, CG built from the real arm's joint angles at the same moment. <b class="ok">Both cubes ended up on the stand.</b></figcaption></figure>
+</div>
+</section>
+<section class="real" id="real">
+<h2>④ Results on the real arm (December 27, 2026, 1:14–1:19 a.m.)</h2>
+<table><tr><th>Time (from start)</th><th>Event</th></tr>
+<tr><td class="n">0–109 s</td><td>Search for the stand (blue book) with the wrist camera. Found at base 145°, 25.1 cm.</td></tr>
+<tr><td class="n">115–138 s</td><td>Find the blue cube and refine its position from directly above (base 105°, 19.6 cm).</td></tr>
+<tr><td class="n">150–175 s</td><td>Grasp the blue cube (gripper read-back 138 = holding), carry it over the stand and release it.</td></tr>
+<tr><td class="n">185 s</td><td>Check from above with the wrist camera: cube visible, 52% blue around it → <b class="ok">on the stand</b>.</td></tr>
+<tr><td class="n">189–247 s</td><td>Find the green cube and refine its position from directly above (base 85°, 19.3 cm).</td></tr>
+<tr><td class="n">253–274 s</td><td>Grasp the green cube (read-back 135) and release it in front of the blue one. <b class="ok">At this point both cubes are on the stand.</b></td></tr>
+<tr><td class="n">286 s</td><td>The program's own check judged "31% blue around it → not on the stand" (wrong). We confirmed with cameras 1 and 2 that both cubes were on the stand and stopped the run before it went to re-grasp.</td></tr></table>
+<table><tr><th></th><th>CG (plan)</th><th>Real arm (found with the wrist camera)</th></tr>
+<tr><td>Stand (blue book)</td><td>Place points at base 143–144°, 18–25 cm</td><td>Base 145°, 25.1 cm (center of the blue area)</td></tr>
+<tr><td>Blue cube</td><td>Base 91°, 21.2 cm</td><td>Base 105°, 19.6 cm</td></tr>
+<tr><td>Green cube</td><td>Base 59°, 18.4 cm</td><td>Base 85°, 19.3 cm</td></tr></table>
+<p class="note">The cube directions (base angle) differed by 14–26° between the CG and the real arm. Camera 1 is wide-angle (100° horizontal) and sits just above the floor, so positions measured from its video have large errors. The real arm uses the CG positions only as the place to start searching, and fixes the position with its wrist camera from directly above, so it could carry both cubes despite this error.</p>
+</section>
+<section class="real" id="ai">
+<h2>Advice from the generative AI (Claude)</h2>
+<p>When things look like they might fail, the program sends only numbers and log text (gripper read-back, fraction of colors seen, places searched, and so on) to the generative AI and takes its advice on the next step. This time the AI advised three times.</p>
+<table><tr><th>Situation</th><th>Advice (summary)</th><th>Outcome</th></tr>
+<tr><td>First grasp of the blue cube missed (gripper fully closed, read-back 144)</td><td>There is no clue about which way it was off, so do not shift blindly; search again with the wrist camera</td><td>Searched again and refined the position (then the gripper servo stopped and the power was cycled)</td></tr>
+<tr><td>After placing the green cube, judged "not on the stand" (31% blue around it)</td><td>The gripper released and the cube is visible, so it most likely did not fall; this is probably a misjudgment of a cube sitting near the edge of the stand</td><td><b class="ok">The diagnosis was right</b> (it was on the stand). But the program went on to re-place it</td></tr>
+<tr><td>While searching to re-place, the cube was briefly lost</td><td>It was visible just before, so do not conclude it fell; search again without shifting</td><td>Stopped here (both cubes were on the stand)</td></tr></table>
+<p class="note">In the previous run (December 26) the same wrong "not on the stand" judgment also appeared after the second cube. This time the advice itself pointed out that the judgment was probably wrong. That the program trusts its own judgment and goes on to re-place the cube is the next thing to fix.</p>
+</section>
+<section class="real" id="fail">
+<h2>What went wrong and what we fixed</h2>
+<ul>
+<li><b>Missed the blue cube in a dark room</b> (attempt 1, 1:05 a.m.): the top of the blue cube appeared as dark as (R, G, B) = (9, 33, 47) in the wrist camera, below the color threshold (blue &gt; 60). We relaxed the threshold, checked on the 35 pictures taken so far that green and the floor are not mistaken for blue, and restarted.</li>
+<li><b>The gripper servo stopped</b> (attempt 2, 1:10 a.m.): the angle did not change on the close command and the other joints stopped moving too. The same symptom as last time; cycling the power restored it.</li>
+<li><b>The stand position estimate shifted by 3.6 cm</b>: after the power cycle, the same stand was measured at 25.1 cm instead of 21.5 cm. The stand had not moved (checked with camera 1). The brightness of the wrist camera seems to have changed, which changed the area judged as blue. The place points still fell on the stand.</li>
+<li><b>Wrong "not on the stand" judgment</b>: as described above.</li>
+<li><b>Re-recording the demonstration</b>: the first recording started while the first cube was already being carried, so we filmed again starting with both cubes on the floor (the order was set to blue → green to match the actual positions).</li>
+</ul>
+</section>
+<section class="real" id="diff">
+<h2>Differences from the previous run (one camera)</h2>
+<table><tr><th></th><th><a href="cg_robot3.en.html">Previous run (Dec 26)</a></th><th>This run (Dec 27)</th></tr>
+<tr><td>Cameras filming the scene</td><td>One Mac camera</td><td>Camera 1 (a 360° meeting camera used as a normal 120° view) + camera 2 (behind the arm)</td></tr>
+<tr><td>Recording of the real run</td><td>Mac camera + CG</td><td>Four panes: camera 1, camera 2, <b>wrist camera</b>, and CG</td></tr>
+<tr><td>Stand position</td><td>As in the demonstration</td><td>The CG showed it was a little far, so it was moved about 5 cm toward the arm</td></tr>
+<tr><td>Choosing place points (CG)</td><td>Where the hand placed them</td><td>Search the stand top in 5 mm steps; among points reachable without tilting the shoulder past 20° and with the hand tilted at most 45°, take the one closest to where the hand placed the cube</td></tr>
+<tr><td>Power cycles during the real run</td><td>1</td><td>1</td></tr>
+<tr><td>Result</td><td>Both cubes on the stand</td><td><b class="ok">Both cubes on the stand</b></td></tr></table>
+</section>
+<section class="real" id="pages">
+<h2>Interactive pages</h2>
+<ul>
+<li><a href="cg_hand5.en.html">② Hand CG</a>: move the time slider and change the viewpoint (side, top, close-up).</li>
+<li><a href="cg_robot4.en.html">③ Arm CG</a>: includes the joint-angle table and the reachability check table.</li>
+<li><a href="cg_robot3.en.html">The previous run (one camera)</a>　<a href="index.en.html">Back to the human hand and robot arm page</a></li>
+</ul>
+</section>
+</body></html>

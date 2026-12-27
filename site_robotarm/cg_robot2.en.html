@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Placing a Cube on a Stand: Human Demonstration → CG → Real Arm</title>
+<style>
+html,body{margin:0;background:#1b2029;color:#eef;font-family:-apple-system,"Helvetica Neue","Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:12px 18px}h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+#wrap{display:grid;grid-template-columns:1fr;gap:10px;padding:0 12px;max-width:min(900px,calc((100vh - 110px) * 16 / 27));margin:0 auto}   /* 上下に並べる */
+.pane{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9}
+.pane canvas,.pane video{width:100%;height:100%;display:block}
+.lab{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);padding:2px 10px;border-radius:6px;font-size:13px;font-weight:bold;z-index:2}
+#bar{padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+button{padding:6px 14px;font-size:14px;border-radius:6px;border:1px solid #888;background:#f4f4f4;color:#111;cursor:pointer}
+#play{background:#ffcf4a;font-weight:bold}
+input[type=range]{width:320px}
+#info{padding:0 14px 6px;font-size:14px}#info b{color:#ffd84a}
+table{border-collapse:collapse;font-size:13px;margin:4px 14px 12px}td,th{border:1px solid #3a4352;padding:3px 9px}tr.on td{background:#2f4a6b}
+p.note{padding:0 14px;font-size:13px;opacity:.85}a{color:#8cc4ff}
+.real{max-width:900px;margin:18px auto;padding:0 12px}.real h2{font-size:18px;margin:18px 0 8px;border-left:4px solid #ffcf4a;padding-left:8px}.real h3{font-size:15px;margin:12px 0 4px;color:#ffd84a}.real ul{font-size:14px;line-height:1.7;padding-left:20px}.real td{vertical-align:top}.real p{font-size:14px;line-height:1.7}.realv video{width:100%;max-width:560px;margin:0 auto;border-radius:8px;background:#000;display:block}.cap{font-size:13px;opacity:.9}.ok{color:#7ee787}.real table{margin:8px 0}.real .note{padding:0}
+.lab b{color:#ffd84a}
+.langsw{position:absolute;top:10px;right:12px;z-index:50;display:flex;gap:0;border:1px solid #8cc4ff;border-radius:16px;overflow:hidden;font-size:13px}.langsw a{padding:4px 12px;color:#8cc4ff;text-decoration:none}.langsw a.on{background:#8cc4ff;color:#1b2029;font-weight:bold}header{padding-right:150px}
+</style></head><body>
+<nav class="langsw"><a href="cg_robot2.html" data-l="ja">日本語</a><a href="cg_robot2.en.html" data-l="en" class="on">English</a></nav><script>(function(){var K="kodamalab.lang",C="en",s=null;try{s=localStorage.getItem(K)}catch(e){}var q=new URLSearchParams(location.search).get("lang");if(q==="ja"||q==="en"){s=q;try{localStorage.setItem(K,q)}catch(e){}}if(!s)s=(navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en";if(s!==C){location.replace((s==="en"?"cg_robot2.en.html":"cg_robot2.html")+location.hash);return}document.querySelectorAll(".langsw a").forEach(function(a){a.onclick=function(){try{localStorage.setItem(K,a.dataset.l)}catch(e){}}})})();</script>
+<header><h1>Placing a cube on a stand (a book): human demonstration → hand CG → robot-arm CG → real arm</h1>
+<p>① Live video of a person's demonstration (recording) → ② CG of that hand motion (21 hand points read from the video) → ③ the same scene, with a robot arm (DOFBOT) in place of the hand, grasping the cube from above and placing it on the stand → ④ the real arm (further down the page). The cube's starting position and its place on the stand were read from the demonstration video. The joint angles were computed backwards from the grasp point (same dimensions and same equations as the real arm).</p></header>
+<div id="wrap">
+  <div class="pane"><video id="vid0" src="v/cube_hand6.mp4" poster="v/cube_hand6.jpg" playsinline muted preload="auto"></video><span class="lab"><b>①</b> Live video: human demonstration (recording)</span></div>
+  <div class="pane"><video id="vid" src="v/cg_hand2_cam.mp4" poster="v/cg_hand2_cam.jpg" playsinline muted preload="auto"></video><span class="lab"><b>②</b> CG: human hand</span></div>
+  <div class="pane" id="cgp"><span class="lab"><b>③</b> CG: the same task with a robot arm</span></div>
+</div>
+<div id="bar">
+  <button id="play">▶ Play</button>
+  <input id="seek" type="range" min="0" max="20" step="0.02" value="0"> <span id="tm">0.0 s</span>
+  <button id="vCam">Same view as above</button><button id="vSide">From the side</button><button id="vTop">From above</button><button id="vNear">Close-up</button>
+  <label><input type="checkbox" id="sync" checked> Also play the live video and the hand CG</label>
+</div>
+<div id="info"></div>
+<table id="tbl"><tr><th>Time</th><th>Motion</th><th>Base</th><th>Shoulder</th><th>Elbow</th><th>Wrist</th><th>Wrist roll</th><th>Gripper</th></tr></table>
+<p class="note">Dimensions: shoulder height 10.75 cm, upper arm and forearm 8.285 cm each, wrist to wrist roll 7.385 cm, to the grasp point 8.3 cm (measured on the real arm). Gripper opening as measured on the real arm (30 → 6.2 cm, 131 → 3.0 cm, 145 → 2.4 cm). The positions of the cube, the stand and the arm are the same as those read from the human demonstration video.</p>
+<section class="real">
+<h2>How to read this page</h2>
+<ul>
+<li><b>▶ Play</b> moves ①–③ together. The live video ① starts shortly before the hand enters the picture (at 4 s), aligned in time with the hand CG ②. The arm ③ keeps moving until 31 s.</li>
+<li>Use the time slider to jump to any scene. The blue row of the table is the motion the arm ③ is doing now.</li>
+<li>"From the side", "From above" and "Close-up" change the viewpoint of ③. You can also rotate and zoom ③ with the mouse.</li>
+</ul>
+
+<h2>How it was made</h2>
+<table><tr><th>Stage</th><th>Input</th><th>Processing</th><th>Output</th></tr>
+<tr><td>① Film the demonstration</td><td>Mac camera (on the floor, about 17 cm high)</td><td>Record a person pinching the cube with their fingers and placing it on a blue book. Cut out the 30 s in which the hand is visible.</td><td>Video (30 s)</td></tr>
+<tr><td>② Hand CG</td><td>Video from ①</td><td>Read 21 hand joints at 15 frames per second (MediaPipe, processed only on the Mac), and track the cube position frame by frame. The camera height and the stand height (2.4 cm) are computed from the apparent size of the cube (3 cm). The video and the CG are overlaid to correct any misalignment.</td><td>3D hand motion: pinch 9.5 s, place 15.3 s, hand released 17.2 s</td></tr>
+<tr><td>③ Robot-arm CG</td><td>Cube and stand positions from ②</td><td>Put a DOFBOT (same dimensions as the real one) in place of the hand and solve the joint angles for above → descend → grasp → lift → rotate → lower → release by inverse kinematics.</td><td>Joint-angle table (above)</td></tr>
+<tr><td>④ Real arm</td><td>Two cameras, gripper angle</td><td>Search for the stand and the cube with the camera, confirm, then grasp and place. While moving, the joint angles are mirrored in CG, and when it gets stuck it asks the generative AI for advice.</td><td>Real-arm video + CG at the same moment (below)</td></tr></table>
+</section>
+<section class="real">
+<h2>④ Results on the real arm</h2>
+<p>We ran the same sequence as the CG above on the real arm. The real arm is not told where the cube and the stand are in advance; it searches for them with the camera on the tip of the arm. The stand was found as the area that looks blue (base 145°, 24.9 cm); the arm narrowed in on the cube from directly above, confirmed with one more image (base 87°, 20.7 cm), grasped it, and placed it on the stand (26 December 2026, 12:21).</p>
+<div class="realv"><video src="v/cube_robot_live.mp4" poster="v/cube_robot_live.jpg" controls playsinline preload="metadata"></video></div>
+<p class="cap">Top: Mac camera recording / bottom: CG built from the real arm's joint angles at the same moment (82 s). <b class="ok">The cube ended up on the stand.</b></p>
+<table><tr><th></th><th>CG (plan)</th><th>Real arm (found by camera)</th></tr>
+<tr><td>Cube</td><td>base 102°, 24 cm (position in the demonstration video)</td><td>base 87°, 20.7 cm (repositioned; confirmed with the wrist camera)</td></tr>
+<tr><td>Place on the stand</td><td>base 145°, 26 cm</td><td>base 145°, 24.9 cm (centre of the blue book)</td></tr>
+<tr><td>Grasp</td><td>gripper 145, then loosen to 138</td><td>Same. Gripper read-back 139 (holding)</td></tr>
+<tr><td>Time taken</td><td>about 30 s</td><td>about 80 s (including searching and checking)</td></tr></table>
+<p class="note">The CG is a plan that assumes the positions are known. The real arm does "search → confirm → grasp → place → confirm" with its camera, so it can work even when the cube is not where it was in the demonstration. The details of the processing and how the generative AI (Claude) made its decisions are on <a href="index.en.html#explain">the explanation page (chapters 5 and 6)</a>.</p>
+</section>
+<section class="real">
+<h2>How the generative AI (Claude) thought and decided</h2>
+<p>The CG and the real-arm motion on this page were made together with the generative AI Claude. Claude works in two roles.</p>
+<h3>As the developer</h3>
+<p>Claude looked at the camera images, the joint read-backs and the motion logs, inferred the causes of failures, and fixed the program. Before fixing anything on a guess, it gave priority to confirming the cause with isolated tests and numbers.</p>
+<ul>
+<li><b>The gripper closed in mid-air</b> → grasp only after confirming twice with the wrist camera. If the grasp misses (gripper read-back 143–145), search again without lifting.</li>
+<li><b>Missed the stand's position</b> → measuring height by moving the camera up and down gave scattered values of 3–6 cm even on the floor. So it switched to finding the stand by the fact that the book looks blue (book 95%, paper on the floor 0%).</li>
+<li><b>The gripper did not close</b> → the other joints moved, but only the gripper's read-back stayed at 29. Distinguishing this from a missed grasp, the arm stopped with "gripper servo failure" and asked for a power cycle.</li>
+<li><b>Judged "not on the stand" although it was</b> → it was looking at the cube's own white face. Fixed to judge by whether the area around the white face is blue (on the stand 94%, floor 0%).</li>
+<li><b>The program reported "success", but the cube had actually fallen to the floor</b> → do not take the program's verdict at face value; confirm with the video before reporting.</li>
+</ul>
+<h3>As the monitor (advice during the run)</h3>
+<p>When the arm loses sight of the cube or fails to grasp it, the program sends the situation to Claude as <b>text and numbers only</b> (no video). Claude picks one of a fixed set of actions (search again / shift the grasp point or the place point by up to 2 cm and 5°) and returns it with a reason. Here are examples of actual answers.</p>
+<ul>
+<li>When it lost sight of the cube the first time: "It has been lost only once, and there is no evidence yet that the cube's position has shifted, so search again without any adjustment."</li>
+<li>When it lost sight three times in a row: "While narrowing in, the base angle moved from 145° to 133°, so the cube is probably slightly off in that direction; shift the search position a little."</li>
+</ul>
+<p>The AI was cautious: change nothing while the evidence is thin, and make a small correction, guided by the logged numbers, only after the same failure repeats. On the other hand, it once trusted an estimate from the Mac camera, which has large errors, and searched in the wrong direction. An LLM cannot check by itself how far the numbers it is sent can be trusted. So the fast decisions (search, grasp, confirm) are handled by the program using the camera, and the LLM is entrusted only with the slow decision of "what to change when failures repeat".</p>
+<p class="note">For details, see <a href="index.en.html#explain">chapters 5 and 6 of the human hand and robot arm page</a>.</p>
+</section>
+<p class="note">① <a href="cg_hand2.html">Demonstration and hand CG side by side (Japanese)</a>　<a href="index.en.html">← Human hand and robot arm page</a></p>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $ = id => document.getElementById(id);
+const host = $('cgp'), R = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.shadowMap.enabled = true; host.prepend(R.domElement);
+const S = new THREE.Scene(); const BG = new THREE.Color(0xe9e4da); S.background = BG;
+// ---------- 録画したカメラ（横の画角 62°、高さ HC、下向き PITCH）
+const HFOV = 62, ASP = 16 / 9, VFOV = 2 * Math.atan(Math.tan(HFOV / 2 * Math.PI / 180) / ASP) * 180 / Math.PI;
+const HC = .17, PITCH = 6.6 * Math.PI / 180;   // 立方体（3 cm）の写る大きさ 2 か所と地平線から求めた値
+const rec = new THREE.PerspectiveCamera(VFOV, ASP, .01, 20); rec.position.set(0, HC, 0); rec.rotation.set(-PITCH, 0, 0, 'YXZ'); rec.updateMatrixWorld(true);
+const cam = new THREE.PerspectiveCamera(VFOV, ASP, .01, 20);
+const ctl = new OrbitControls(cam, R.domElement);
+// 画像の位置 (u,v) を、高さ y の水平面へ戻す
+function unproject(u, v, y) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(u * 2 - 1, 1 - v * 2), rec); const t = (y - ray.ray.origin.y) / ray.ray.direction.y; return ray.ray.origin.clone().addScaledVector(ray.ray.direction, t); }
+// カメラ座標（x 右・y 下・z 前、メートル）→ 仮想空間
+function camToWorld(x, y, z) { return new THREE.Vector3(x, -y, -z).applyMatrix4(rec.matrixWorld); }
+// ---------- 光と机
+S.add(new THREE.HemisphereLight(0xffffff, 0x9a8f80, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-.4, 1.2, -.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -.6, right: .6, top: .6, bottom: -.9, near: .1, far: 3}); sun.target.position.set(0, 0, -.5); S.add(sun, sun.target);
+const desk = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshStandardMaterial({color: 0xf1efe9, roughness: .9})); desk.rotation.x = -Math.PI / 2; desk.position.z = -1; desk.receiveShadow = true; S.add(desk);
+const M = (c, m = .2, r = .5) => new THREE.MeshStandardMaterial({color: c, metalness: m, roughness: r});
+// ---------- 映像から決めた置き場所
+let CUBE_START = unproject(.405, .765, 0).setY(.015);             // アームの前の立方体（指先から決め直す）
+const BOX_H = .024, BOX_C = unproject(.765, .755, BOX_H);           // 台（青い本）の上面
+let CUBE_END = unproject(.80, .83, BOX_H).setY(BOX_H + .015);      // 台の上の立方体
+const ARM_AT = unproject(.41, .72, 0);
+// 台（青い本）
+const box = new THREE.Mesh(new THREE.BoxGeometry(.19, BOX_H, .14), M(0xeadcb8, 0, .85)); box.position.set(BOX_C.x, BOX_H / 2, BOX_C.z); box.rotation.y = -.15; box.castShadow = box.receiveShadow = true; S.add(box);
+{ const lab = new THREE.Mesh(new THREE.BoxGeometry(.185, .004, .142), M(0x2f5f86, 0, .6)); lab.position.set(-.004, BOX_H / 2 - .001, 0); box.add(lab); }   // 青い表紙
+// 立方体（白地に赤い絵）
+function cubeTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#f7f5f1'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#e0503e'; g.beginPath(); g.ellipse(52, 70, 22, 28, -.3, 0, 7); g.fill(); g.beginPath(); g.ellipse(84, 66, 18, 24, .3, 0, 7); g.fill(); g.strokeStyle = '#ccc'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 124); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const cube = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .03), new THREE.MeshStandardMaterial({map: cubeTex(), roughness: .7})); cube.castShadow = true; S.add(cube);
+
+// 立方体の最初の場所と、台の上の置き場所（人の手の録画と同じ）
+const CUBE_UV0 = [.457, .893], CUBE_UV1 = [.745, .725];   // 手本の録画で、つまむ前と置いた後の立方体の中心
+CUBE_START.copy(unproject(...CUBE_UV0, .015)); CUBE_END.copy(unproject(...CUBE_UV1, BOX_H + .015));
+// ---------- ロボットアーム（DOFBOT と同じ寸法・同じ角度の決め方）
+const H = .1075, L = .08285, L3 = .07385, LG = .083, D = Math.PI / 180;
+const GREEN = M(0x1fbf8a, .3, .45), BLACK = M(0x16181c, .2, .5), SILVER = M(0xb8bec8, .8, .3);
+const bx = (w, h, d, m, par, y = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.y = y; o.castShadow = true; par.add(o); return o; };
+const arm = new THREE.Group(); arm.position.copy(ARM_AT); S.add(arm);
+bx(.11, .015, .11, BLACK, arm, .0075); { const c = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, .055, 32), BLACK); c.position.y = .0425; c.castShadow = true; arm.add(c); }
+const yaw = new THREE.Group(); yaw.position.y = .07; arm.add(yaw); bx(.06, .035, .05, GREEN, yaw, 0);
+const sh = new THREE.Group(); sh.position.y = H - .07; yaw.add(sh); bx(.03, .03, .04, BLACK, sh); for (const s of [-1, 1]) { const b = bx(.006, L, .028, GREEN, sh, L / 2); b.position.x = s * .02; }
+const el = new THREE.Group(); el.position.y = L; sh.add(el); bx(.03, .03, .04, BLACK, el); for (const s of [-1, 1]) { const b = bx(.006, L, .028, GREEN, el, L / 2); b.position.x = s * .02; }
+const wr = new THREE.Group(); wr.position.y = L; el.add(wr); bx(.03, .03, .04, BLACK, wr); bx(.04, L3 - .02, .03, GREEN, wr, L3 / 2); { const c = bx(.03, .025, .02, BLACK, wr, L3 * .55); c.position.z = -.025; }
+const rot = new THREE.Group(); rot.position.y = L3; wr.add(rot); bx(.05, .015, .03, BLACK, rot);
+const fing = [-1, 1].map(s => { const g = new THREE.Group(); rot.add(g); bx(.006, .07, .016, SILVER, g, .045); return g; });
+const grasp = new THREE.Object3D(); grasp.position.y = LG; rot.add(grasp);
+const GAP = [[30, 6.2], [50, 6.2], [70, 5.8], [90, 5.2], [110, 4.2], [131, 3.0], [135, 2.8], [145, 2.4]];
+const gapAt = a => { if (a <= GAP[0][0]) return GAP[0][1]; for (let i = 1; i < GAP.length; i++) if (a <= GAP[i][0]) { const [a0, g0] = GAP[i - 1], [a1, g1] = GAP[i]; return g0 + (g1 - g0) * (a - a0) / (a1 - a0); } return 2.4; };
+function setPose(p, holding) {
+  yaw.rotation.y = (p[0] - 90) * D; sh.rotation.x = (90 - p[1]) * D; el.rotation.x = (90 - p[2]) * D; wr.rotation.x = (90 - p[3]) * D; rot.rotation.y = (p[4] - 90) * D;
+  const g = Math.max(holding ? 3.0 : 0, gapAt(p[5])) / 100; fing[0].position.x = -g / 2 - .003; fing[1].position.x = g / 2 + .003;
+}
+// 逆運動学：アームの前方 r、高さ z（机から）、手先の傾き tilt（真下＝0°）→ 肩・ひじ・手首（実機の arm.py と同じ式）
+function ik(r, z, tilt) {
+  const A3 = (180 - tilt) * D, px = r - LG * Math.sin(A3), pz = z - LG * Math.cos(A3), wx = px - L3 * Math.sin(A3), wz = pz - L3 * Math.cos(A3) - H, d = Math.hypot(wx, wz);
+  if (d > 2 * L) return null; const half = Math.acos(d / (2 * L)), dir = Math.atan2(wx, wz), A1 = dir - half, A2 = dir + half;
+  const s = [90 - A1 / D, 90 - (A2 - A1) / D, 90 - (A3 - A2) / D].map(v => Math.round(v)); return s.every(v => v >= 0 && v <= 180) ? s : null;
+}
+function ikBest(r, z, prefer) { for (let k = 0; k <= 90; k++) for (const t of [prefer + k, prefer - k]) { if (t < 0 || t > 100) continue; const s = ik(r, z, t); if (s) return {s, tilt: t}; } return null; }
+// 目標（仮想空間の点）→ 関節の角度
+function solveAt(P, prefer = 0) { const loc = P.clone().sub(ARM_AT), r = Math.hypot(loc.x, loc.z), psi = Math.atan2(loc.x, loc.z) / D, b = ikBest(r, P.y, prefer); return b ? {base: Math.round(90 + psi), ...b, r} : {base: Math.round(90 + psi), s: null, r}; }
+const up = (P, h) => P.clone().setY(P.y + h);
+const BOX_R0 = 0, BOX_MOVED = 0;
+const pk = solveAt(CUBE_START, 0), pkU = solveAt(up(CUBE_START, .06), 0), pl = solveAt(CUBE_END, 0), plU = solveAt(up(CUBE_END, .06), 0);
+const REACH = true;
+const OPEN = 30, CLOSE = 145;
+const P = (sol, g, s5 = 90) => [sol.base, ...sol.s, s5, g];
+// 実機に送った角度（逆運動学で求め、実機で使ったもの）
+const RP = {pkU: [pkU.base, ...pkU.s], pk: [pk.base, ...pk.s], rotU: [pl.base, ...pkU.s], plU: [plU.base, ...plU.s], pl: [pl.base, ...pl.s]};   // 逆運動学で求めた角度
+const Q = (k, g) => [...RP[k], 90, g];
+const REST = [90, 90, 90, 90, 90, OPEN];
+// 動きの段取り [名前, 目標の姿勢, 動く秒数, 止まる秒数]
+// 実機の録画（2026-12-26 02:12）と同じ順番・同じ時間配分 [名前, 姿勢, 動き始め(秒), 動く秒数]
+const PLAN = [
+  ['Stand straight', REST, 1.0, 2.5], ['Above the cube', Q('pkU', OPEN), 4.0, 3.0], ['Descend', Q('pk', OPEN), 7.5, 2.0],
+  ['Grasp', Q('pk', CLOSE), 10.0, 1.0], ['Loosen slightly', Q('pk', 138), 11.3, .4], ['Lift', Q('pkU', 138), 12.2, 2.5],
+  ['Turn toward the stand', Q('rotU', 138), 15.0, 3.0], ['Above the stand', Q('plU', 138), 18.3, 2.0], ['Lower onto the stand', Q('pl', 138), 20.6, 2.0],
+  ['Release', Q('pl', OPEN), 23.0, .8], ['Rise', Q('plU', OPEN), 24.2, 1.8], ['Return to straight', REST, 26.5, 3.0],
+];
+const KEYS = []; { let prev = [90, 80, 50, 50, 90, 30]; for (const [name, to, t0, mv] of PLAN) { KEYS.push({name, t0, t1: t0 + mv, from: prev, to}); prev = to; } }
+const TEND = 31;
+const ease = u => u * u * (3 - 2 * u);
+function poseAt(t) { let p = [90, 80, 50, 50, 90, 30], cur = null; for (const k of KEYS) { if (t < k.t0) break; cur = k; const u = ease(Math.min(1, (t - k.t0) / Math.max(.01, k.t1 - k.t0))); p = k.from.map((a, i) => a + (k.to[i] - a) * u); } return {p, cur}; }
+const kG = KEYS.find(k => k.name === 'Grasp'), kR = KEYS.find(k => k.name === 'Release');
+const tGrip = kG ? kG.t0 + (kG.t1 - kG.t0) * .7 : 1e9, tRel = kR ? kR.t0 + .1 : 1e9;
+let relPos = null, relQ = null;
+function cubeAt(t, p) {
+  if (t < tGrip) { cube.position.copy(CUBE_START); cube.rotation.set(0, (pk.base - 90) * D, 0); return 'in front of the arm'; }
+  if (t < tRel) { S.updateMatrixWorld(true); grasp.getWorldPosition(cube.position); const q = rot.getWorldQuaternion(new THREE.Quaternion()); const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); cube.rotation.set(0, e.y, 0); cube.position.y = Math.max(cube.position.y, .015); return 'being carried'; }
+  cube.position.copy(CUBE_END); cube.rotation.set(0, (pl.base - 90) * D, 0); return 'on the stand';
+}
+// 表
+const tbl = $('tbl'); KEYS.forEach((k, i) => { const tr = document.createElement('tr'); tr.id = 'r' + i; tr.innerHTML = `<td>${k.t0.toFixed(1)}–${k.t1.toFixed(1)} s</td><td>${k.name}</td>` + k.to.map(v => `<td>${Math.round(v)}</td>`).join(''); tbl.appendChild(tr); });
+// 視点
+function setView(n) {
+  if (n === 'cam') { cam.position.copy(rec.position); const d = new THREE.Vector3(0, 0, -1).applyQuaternion(rec.quaternion); ctl.target.copy(rec.position).addScaledVector(d, .4); }
+  if (n === 'side') { cam.position.set(.8, .35, -.3); ctl.target.set(.02, .08, -.5); }
+  if (n === 'top') { cam.position.set(.03, 1.1, -.45); ctl.target.set(.03, 0, -.5); }
+  if (n === 'near') { cam.position.set(-.18, .25, -.15); ctl.target.set(.05, .05, -.5); }
+  ctl.update();
+}
+$('vCam').onclick = () => setView('cam'); $('vSide').onclick = () => setView('side'); $('vTop').onclick = () => setView('top'); $('vNear').onclick = () => setView('near');
+function fit() { const w = host.clientWidth, h = host.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', fit);
+const vid = $('vid'), vid0 = $('vid0'), OFS0 = 4; /* 手の CG 動画は、実写の 4 秒目から始まる */ let playing = false, tt = 0, last = performance.now(); $('seek').max = TEND.toFixed(1);
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '❚❚ Pause' : '▶ Play'; if (playing) { if (tt >= TEND - .05) tt = 0; if ($('sync').checked) { vid.currentTime = Math.min(29.9, tt); vid0.currentTime = Math.min(29.9, tt + OFS0); vid.play().catch(() => {}); vid0.play().catch(() => {}); } } else { vid.pause(); vid0.pause(); } };
+$('seek').oninput = () => { tt = +$('seek').value; vid.currentTime = Math.min(29.9, tt); vid0.currentTime = Math.min(29.9, tt + OFS0); };
+let rowOn = -1;
+function frame(t) {
+  const {p, cur} = poseAt(t); setPose(p, t >= tGrip && t < tRel); const st = cubeAt(t, p);
+  const i = cur ? KEYS.indexOf(cur) : -1; if (i !== rowOn) { if (rowOn >= 0) $('r' + rowOn).classList.remove('on'); if (i >= 0) $('r' + i).classList.add('on'); rowOn = i; }
+  const mv = BOX_MOVED > .001 ? `<br><small>* In the video the stand is ${(BOX_R0 * 100).toFixed(0)} cm from the arm's base, outside the arm's reach. In the CG it is moved ${(BOX_MOVED * 100).toFixed(0)} cm closer in the same direction and placed at ${((BOX_R0 - BOX_MOVED) * 100).toFixed(0)} cm.</small>` : '';
+  $('info').innerHTML = (REACH ? `Current motion: <b>${cur ? cur.name : 'idle'}</b>　Joints (base, shoulder, elbow, wrist, wrist roll, gripper) = ${p.map(v => Math.round(v)).join(' / ')}　Gripper opening ${gapAt(p[5]).toFixed(1)} cm　Cube: ${st}` : '<b>The stand is out of the arm\'s reach</b>') + mv;
+}
+(function loop() {
+  requestAnimationFrame(loop); const now = performance.now(), dt = (now - last) / 1000; last = now;
+  if (playing) { tt += dt; if (tt >= TEND) { playing = false; $('play').textContent = '▶ Play'; vid.pause(); vid0.pause(); } $('seek').value = tt; }
+  frame(tt); $('tm').textContent = tt.toFixed(1) + ' s'; R.render(S, cam);
+})();
+fit(); setView('cam');
+window.__r = {BOX_R0, BOX_MOVED: () => BOX_MOVED, REACH, pk, pkU, pl, plU, KEYS, TEND, tGrip, tRel, at: t => { tt = t; frame(t); }, render: v => { setView(v); frame(tt); R.render(S, cam); return R.domElement.toDataURL('image/png'); }};
+if (new URLSearchParams(location.search).has('auto')) setTimeout(() => $('play').click(), 800);
+</script></body></html>

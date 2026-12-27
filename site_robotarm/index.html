@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>人の手とロボットアーム ― 同じ作業をくらべる</title>
+<style>
+body{margin:0;background:#f6f7f9;color:#1d2330;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.75}
+header{background:#1f3a5f;color:#fff;padding:28px 20px}
+header h1{margin:0 auto;max-width:1060px;font-size:26px}
+header p{margin:8px auto 0;max-width:1060px;opacity:.9}
+main{max-width:1060px;margin:0 auto;padding:10px 20px 50px}
+section{background:#fff;border-radius:10px;padding:18px 20px;margin:22px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{margin:0 0 6px;font-size:21px;color:#1f3a5f}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.pair.one{grid-template-columns:1fr}
+@media(max-width:760px){.pair{grid-template-columns:1fr}}
+figure{margin:0}
+video{width:100%;border-radius:8px;background:#000;display:block}
+figcaption{font-size:14px;margin-top:6px}
+.tag{display:inline-block;font-size:12px;font-weight:bold;padding:1px 9px;border-radius:10px;margin-right:6px;color:#fff}
+.hand{background:#d9822b}.robot{background:#2b7bd9}
+.ok{color:#1a7f37;font-weight:bold}.ng{color:#b42318;font-weight:bold}
+table{border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{border:1px solid #d6dbe3;padding:4px 10px;text-align:left}
+th{background:#eef2f7}
+small{color:#5b6576}
+a{color:#1f5fbf}
+.langsw{position:absolute;top:10px;right:12px;z-index:50;display:flex;gap:0;border:1px solid #8cc4ff;border-radius:16px;overflow:hidden;font-size:13px;background:#1f3a5f}.langsw a{padding:4px 12px;color:#8cc4ff;text-decoration:none}.langsw a.on{background:#8cc4ff;color:#1b2029;font-weight:bold}header{padding-right:150px}
+</style></head><body>
+<nav class="langsw"><a href="index.html" data-l="ja" class="on">日本語</a><a href="index.en.html" data-l="en">English</a></nav><script>(function(){var K="kodamalab.lang",C="ja",s=null;try{s=localStorage.getItem(K)}catch(e){}var q=new URLSearchParams(location.search).get("lang");if(q==="ja"||q==="en"){s=q;try{localStorage.setItem(K,q)}catch(e){}}if(!s)s=(navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en";if(s!==C){location.replace((s==="en"?"index.en.html":"index.html")+location.hash);return}document.querySelectorAll(".langsw a").forEach(function(a){a.onclick=function(){try{localStorage.setItem(K,a.dataset.l)}catch(e){}}})})();</script>
+<header><h1>人の手とロボットアーム ― 同じ作業をくらべる</h1>
+<p>人が手でした作業を、机の上の 6 軸ロボットアーム（DOFBOT、Raspberry Pi 5 上の Xinu で制御）にもさせて、録画をならべました。2026年12月26日の記録です。</p></header>
+<main>
+
+<section>
+<h2>1. 立方体をつまんで台に載せる</h2>
+<p><b>仮想空間での再現：</b><a href="cg_hand.html">手で立方体をつまんで箱に載せる動作（録画から手の 21 点を読み取って 3D で再現）</a>　／　<a href="cg_robot.html">同じ作業をロボットアームで（CG）</a>　／　<a href="cg.html">ロボットアームの動き（関節の記録から 3D で再現）</a></p>
+<p>一辺 3 cm の立方体を、高さ 8〜10 cm の台に載せます。人は指でつまんで載せ、アームは正面の立方体を上からつまみ、横へ 60° 回って台の上で放します。</p>
+<div class="pair">
+<figure><video src="v/cube_hand5.mp4" poster="v/cube_hand5.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">人の手</span>指でつまんで箱に載せる（30 秒）。</figcaption></figure>
+<figure><video src="v/cube_robot3.mp4" poster="v/cube_robot3.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム</span>つまむ → 持ち上げる → 回る → 台で放す → 戻る（75 秒）。<span class="ok">最後まで動作</span>。運ぶ間の指の角度 137（空のときは 144〜145）で、挟んだまま運べています。</figcaption></figure>
+</div>
+<table><tr><th>時刻</th><th>アームの動き</th><th>関節の角度（土台・肩・ひじ・手首・手首回転・指）</th></tr>
+<tr><td>11 秒</td><td>立方体の真上</td><td>90 80 24 8 90 29</td></tr>
+<tr><td>15 秒</td><td>降りる</td><td>90 61 23 17 90 29</td></tr>
+<tr><td>22 秒</td><td>つまんで真上へ</td><td>90 78 23 8 90 137</td></tr>
+<tr><td>31 秒</td><td>台のほうへ回る</td><td>149 79 49 49 90 137</td></tr>
+<tr><td>38 秒</td><td>台の上</td><td>149 76 6 81 90 137</td></tr>
+<tr><td>41 秒</td><td>放す</td><td>149 75 6 81 90 30</td></tr>
+<tr><td>50 秒</td><td>戻る</td><td>90 80 49 51 90 30</td></tr></table>
+<p><small>1 回目は、つかんだ直後にアームの基板が応答しなくなりました（電源の入れ直しで回復）。2 回目からは、つかんだら指を少しゆるめ、持ち上げと回転を分けてゆっくり動かしています。</small></p>
+</section>
+
+<section>
+<h2>1-2. 同じ作業を仮想空間で（CG の動画）</h2>
+<p>左は人の手の録画から手の 21 点を読み取って 3D で再現したもの、右は同じ場面でロボットアーム（DOFBOT と同じ寸法）に同じ作業をさせたものです。どちらも録画と同じカメラの位置から見ています。</p>
+<div class="pair">
+<figure><video src="v/cg_hand_cam.mp4" poster="v/cg_hand_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">人の手（CG）</span>指でつまんで箱に載せる（22 秒）。<a href="cg_hand.html">録画と並べて動かせるページ</a></figcaption></figure>
+<figure><video src="v/cg_robot_cam.mp4" poster="v/cg_robot_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム（CG）</span>上からつかんで箱に載せる（47 秒）。<a href="cg_robot.html">関節の角度つきのページ</a></figcaption></figure>
+</div>
+<h3>CG と同じ手順で、実機のアームを動かした</h3>
+<p>CG で求めた関節の角度と時間配分を、そのまま実機のアームに送りました。立方体をつかんで、箱の上に載せることができました（2026 年 12 月 26 日）。</p>
+<div class="pair">
+<figure><video src="v/cube_robot_cg.mp4" poster="v/cube_robot_cg.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム（実機）</span>Mac のカメラで録画（50 秒）。<a href="cg_robot.html">CG と並べて動かせるページ</a></figcaption></figure>
+<figure><video src="v/cg_robot_side.mp4" poster="v/cg_robot_side.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム（CG）</span>同じ角度・同じ時間配分の CG を横から（47 秒）</figcaption></figure>
+</div>
+<p><small>立方体は土台の中心から 18 cm（土台 95° の方向）、箱は 24 cm（122° の方向）に置きました。初めの CG は人の手の録画と同じ場所（箱は 41 cm で届かない）でしたが、実機に合わせて CG も同じ場所に直しています。</small></p>
+<h3>台を変えて、もう一度（手本 → CG）</h3>
+<p>台を青い本（高さ約 2.4 cm）に変えて、人の手本を撮り直し、同じ流れで CG にしました。上が人の手の CG、下が同じ場面でロボットアームにさせた CG です。どちらも録画と同じカメラの位置から見ています。立方体の最初の場所と台の上の置き場所は、手本の録画から読み取った位置です。</p>
+<div class="pair one">
+<figure><video src="v/cg_hand2_cam.mp4" poster="v/cg_hand2_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">人の手（CG）</span>指でつまんで台（本）に載せる（17 秒）。<a href="cg_hand2.html">録画と並べて動かせるページ</a></figcaption></figure>
+<figure><video src="v/cg_robot2_cam.mp4" poster="v/cg_robot2_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム（CG）</span>上からつかんで台（本）に載せる（31 秒）。立方体は土台 102°・24 cm、台の上は 145°・26 cm。<a href="cg_robot2.html">関節の角度つきのページ</a></figcaption></figure>
+</div>
+<h3>立方体を 2 個にして（手本 → 手の CG → アームの CG）</h3>
+<p>次に、青と緑の 2 個の立方体で同じことをしました。人が先に青を台の奥へ、次に緑を青の左隣へ載せる様子を撮り（上）、その手の動きを CG で再現し（中）、同じ場面でロボットアームに 2 個を運ばせる CG を作りました（下）。アームの CG では、実機で実験できるかを確かめています。2 個とも届くこと、関節の角度が範囲内に収まること、2 個目を降ろすときに開いた指が 1 個目に当たらないこと（手首を回して、指が 2 個の並びと直角に開くようにしました）を確かめました。</p>
+<div class="pair one">
+<figure><video src="v/cube2_hand7.mp4" poster="v/cube2_hand7.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">人の手（実写）</span>青、緑の順に台（本）へ載せる手本（30 秒）</figcaption></figure>
+<figure><video src="v/cg_hand3_cam.mp4" poster="v/cg_hand3_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">人の手（CG）</span>録画から手の 21 点を読み取って再現（30 秒）。<a href="cg_hand3.html">録画と並べて動かせるページ</a></figcaption></figure>
+<figure><video src="v/cg_robot3_cam.mp4" poster="v/cg_robot3_cam.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム（CG）</span>青、緑の順に上からつかんで台に並べる（51 秒）。<a href="cg_robot3.html">3 つを並べて再生でき、関節の角度と「実機で実験できるか」の確認表があるページ</a></figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>2. 白い輪を受け取って、指に通す</h2>
+<p>人は片方の手で輪をつかみ、もう片方の手の指に通します。アームは輪を指で受け取り、差し出して、人が指を通したところで放します。</p>
+<div class="pair">
+<figure><video src="v/ring_hand1.mp4" poster="v/ring_hand1.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">人の手</span>1 回目（40 秒）</figcaption></figure>
+<figure><video src="v/ring_hand2.mp4" poster="v/ring_hand2.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag hand">人の手</span>2 回目（40 秒）</figcaption></figure>
+<figure><video src="v/ring_robot1.mp4" poster="v/ring_robot1.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム</span>1 回目（50 秒）。<span class="ng">輪をつかめず</span>（指の閉じ方が足りなかった）。</figcaption></figure>
+<figure><video src="v/ring_robot2.mp4" poster="v/ring_robot2.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム</span>2 回目（50 秒）。指を強く閉じたが、細い輪は指先で滑りやすく、まだ課題があります。</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>3. くまのぬいぐるみの手を上下する</h2>
+<p>アームの指でぬいぐるみの手を軽く挟み、指先を水平に保ったまま 3 往復上下させました。金の刺しゅうの肉球が上下するのが映っています。</p>
+<div class="pair one">
+<figure><video src="v/bear_robot.mp4" poster="v/bear_robot.jpg" controls playsinline preload="none" style="max-width:640px"></video>
+<figcaption><span class="tag robot">ロボットアーム</span>くまの手を上下（30 秒）</figcaption></figure>
+</div>
+<p><small>画面の中のくまをカメラの手で動かすページ：<a href="/handbear/">手で動かすくまのぬいぐるみ</a></small></p>
+</section>
+
+<p><small><a href="/">児玉研究室トップへ</a></small></p>
+<section>
+<h2>4. 実機のアームで、台（本）の上に載せる（2 台のカメラ＋リアルタイム CG）</h2>
+<p>手本の CG と同じ場面で、実機のアームに立方体を台（青い本）の上へ載せさせました。立方体と台の場所は前もって教えず、アームの先のカメラで探します。台は「青く写る所」として見つけ（土台 145°・24.9 cm）、立方体は真上から位置を詰めてもう一枚で確かめてから（土台 87°・20.7 cm）つかみました。動いている間は、実機の関節の角度を 0.1 秒ごとに読んで CG に映しています。</p>
+<div class="pair one">
+<figure><video src="v/cube_robot_live.mp4" poster="v/cube_robot_live.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">ロボットアーム（実機＋CG）</span>上が Mac のカメラの録画、下が同じ時刻の関節の角度から作った CG（82 秒）。<span class="ok">立方体は台の上に載りました</span>（2026 年 12 月 26 日 12 時 21 分）。</figcaption></figure>
+</div>
+<table><tr><th>時刻</th><th>動き</th></tr>
+<tr><td>5〜12 秒</td><td>手先のカメラで台（青い本）を探す → 1 か所目で見つかる（青 95%）</td></tr>
+<tr><td>16〜40 秒</td><td>立方体を探し、真上から位置を詰めて、もう一枚で確かめる</td></tr>
+<tr><td>43〜52 秒</td><td>降りて、つかんで（指の読み戻し 139＝つかんでいる）、持ち上げる</td></tr>
+<tr><td>58〜72 秒</td><td>台の方へ回り、台の上へ降ろして放す</td></tr>
+<tr><td>75〜80 秒</td><td>上から確かめて、まっすぐに戻る</td></tr></table>
+<p><small>失敗しそうなとき（つかみ損ね・見失い・置き損ね）は、LLM（Claude）に記録と数値だけを送って助言をもらい、つかむ位置や置く位置をずらして続けます（映像は外に送りません）。この回は一度で載せられましたが、最後の確かめ（立方体のまわりが青いか）が誤って「載っていない」と判定し、そのとき LLM への問い合わせもプログラムの誤りで失敗しました。どちらも直し、直した後の回では LLM の助言（例：「Mac の映像では立方体は土台 106° 付近なので、探す位置を 2 cm ずらす」）が返って動きに反映されることを確かめています。指のサーボが止まることが 2 回あり、そのたびに電源を入れ直しました。</small></p>
+</section>
+
+<section id="explain">
+<h2>5. 一連の処理のくわしい説明</h2>
+<p>「人の手本 → 仮想空間（CG）→ 実機」の順に進めました。それぞれの段で何を入力にし、何を出力したかを順に書きます。</p>
+
+<h3>5-1. 人の手本を撮る</h3>
+<p>Mac のカメラ（床の上、高さ約 17 cm）で、人が立方体を指でつまみ、台（青い本）の上に置く様子を 60 秒録画しました。そのうち手が写る 18〜48 秒を切り出して手本にしています。</p>
+
+<h3>5-2. 手本を数値にする</h3>
+<ul>
+<li><b>手</b>：録画を 1 秒 15 コマに分け、手の関節 21 点を MediaPipe で読み取りました（Mac の中だけで処理）。手が写っていた 5.5〜17.8 秒は、全部のコマで読み取れました。</li>
+<li><b>立方体</b>：最初のコマの立方体の画像を型紙にして、コマごとに一番よく似た所を探し、位置を追いました。指で隠れる所は、前後の位置と目視で補いました。</li>
+<li><b>カメラと台</b>：立方体（一辺 3 cm）の写る大きさから、カメラの高さと下向きの角度を求めました。台の高さ（2.4 cm）は、本の前の縁の写る厚みから計算しました。</li>
+<li><b>動作の区切り</b>：つまむ 9.5 秒、置く 15.3 秒、手を離す 17.2 秒。</li>
+</ul>
+
+<h3>5-3. 仮想空間で再現する（手の CG）</h3>
+<p>読み取った 21 点で 3D の手を動かし、つまんでいる間は立方体を指先に付けて運びます。録画と CG を半分ずつ重ねた画像で、指先・台・置き場所が一致するまで、位置と大きさを合わせました。</p>
+
+<h3>5-4. 手をロボットアームに置き換える（アームの CG）</h3>
+<p>同じ場面で、手の代わりに DOFBOT（実機と同じ寸法）を置きました。「立方体の真上 → 降りる → つかむ → 持ち上げる → 台の方へ回る → 降ろす → 放す」の各点について、関節の角度を逆運動学で求めました。どの角度もサーボの動ける範囲に入ることを確かめています。</p>
+
+<h3>5-5. 実機で動かす（2 台のカメラ＋リアルタイム CG）</h3>
+<p>実機では、立方体と台の場所を前もって教えません。カメラで探しながら動きます。</p>
+<table><tr><th>段</th><th>使うもの</th><th>していること</th></tr>
+<tr><td>台を探す</td><td>手先のカメラ</td><td>手本の CG で台があった方向から順に見て、「青く写る割合」で本を見分ける（本は 95%、床の紙は 0%）。青い部分の中心を、置く場所にする。</td></tr>
+<tr><td>立方体を探す</td><td>手先のカメラ</td><td>前回見つけた場所から近い順に見て回る。見つけたら真上に回り込み、ずれの 45% ずつ近づく（全部動くと左右に振れたため）。ずれが 1.2 cm 未満になったら、もう 1 枚撮って確かめる。</td></tr>
+<tr><td>つかむ</td><td>指の角度の読み戻し</td><td>閉じたあとの指の角度で判断する。120〜141 なら「つかんでいる」、143〜145 なら「空振り」（持ち上げずに探し直す）、30 前後のままなら「指のサーボの故障」（中止）。</td></tr>
+<tr><td>運んで置く</td><td>逆運動学</td><td>台の高さ＋3 cm まで降ろして放す。基板が止まらないよう、1 回の動きは 2 秒以上かける。</td></tr>
+<tr><td>確かめる</td><td>手先のカメラ</td><td>真上から見て、立方体の白い面のまわりが青（本）なら「台の上」と判定する。</td></tr>
+<tr><td>見せる</td><td>関節の角度</td><td>動くたびに角度を書き出し、画面の CG がそのとおりに動く（リアルタイム CG）。上の動画の下半分は、その記録から作り直した CG。</td></tr>
+<tr><td>困ったとき</td><td>LLM（Claude）</td><td>つかみ損ね・見失い・置き損ねが起きたら、状況を文章と数値で送って助言をもらい、それに従って次の動きを変える（6 章）。</td></tr></table>
+</section>
+
+<section id="ai">
+<h2>6. 生成AIはどのように考え、どのように判断したか</h2>
+<p>この実験では、生成AI（Claude）が 2 つの役で働きました。1 つは<b>プログラムを書き、失敗を見て直す開発者</b>の役です。もう 1 つは<b>アームが困ったときに助言する見張り役</b>で、実行中のプログラムから呼ばれます。</p>
+
+<h3>6-1. 開発者としての Claude：失敗の記録から次の手を決める</h3>
+<p>Claude は、アームの関節の読み戻し・カメラの画像・動作の記録を見て原因を推定し、プログラムを直しました。主な判断と、その根拠は次のとおりです。</p>
+<table><tr><th>起きたこと</th><th>Claude の見立て（根拠）</th><th>決めたこと</th></tr>
+<tr><td>空中で指を閉じる</td><td>立方体を確かめずにつかんでいた（先生の指摘）。</td><td>手先のカメラで 2 回確かめてからつかむ。空振りなら持ち上げない。</td></tr>
+<tr><td>台の位置を外す</td><td>カメラを上下させて高さを測る方法は、床でも 3〜6 cm と出てばらつく（実測）。</td><td>高さではなく「見え方」で探す。最初は模様の強さ、台が本になってからは青い色で見分ける。</td></tr>
+<tr><td>基板が止まる</td><td>止まる直前に、別の回のプログラムが残っていて指令がぶつかっていた（プロセスの一覧）。</td><td>同時に 1 つしか動かないよう鍵をかける。後始末で応答を待ち続けない。</td></tr>
+<tr><td>指が閉じない</td><td>ほかの 5 関節は動き、指だけ読み戻しが 29 のまま（単独の試験で再現）。</td><td>「空振り」と区別して「指のサーボの故障」として止まる。電源の入れ直しを先生に頼む。</td></tr>
+<tr><td>載ったのに「載っていない」</td><td>赤い絵のまわりを見ると、立方体自身の白い面を見ていた（まわりの青 10〜19%）。</td><td>白い面のかたまり全体を見つけ、そのまわりの青で判定する（台の上 94%、床 0%）。</td></tr>
+<tr><td>成功と表示したのに床に落ちていた</td><td>Mac のカメラの判定が甘く、手前に落ちた立方体が箱と重なって見えた（Claude が映像を目で確かめた）。</td><td>プログラムの「成功」をそのまま信じず、映像で確かめてから報告する。</td></tr></table>
+<p>まとめると、Claude は「推測で直す」前に「測って確かめる」ことを優先しました。単独の試験、読み戻しの値、画像の重ね合わせ、プロセスの一覧などで原因を確かめてから、直し方を決めています。</p>
+
+<h3>6-2. 見張り役としての Claude：実行中に助言する</h3>
+<p>アームのプログラムは、困ったことが起きると Claude に問い合わせます。送るのは<b>文字と数値だけ</b>で、カメラの映像は外に出しません。</p>
+<ul>
+<li><b>送るもの</b>：起きた出来事（つかみ損ね／見失い／置き損ね）、その時の数値（指の読み戻し、立方体と台の位置、まわりの青の割合など）、これまでの調整、直近 25 行の動作の記録。</li>
+<li><b>選べる対処</b>：探し直す／つかむ位置をずらす／低くつかむ／置く場所をずらす、の中から 1 つ。ずらす量は 2 cm・5° 以内に限り、プログラムの側でも上限で切ります。LLM が直接モーターを動かすことはありません。</li>
+<li><b>答えの形</b>：JSON で「対処・量・理由（日本語一文）」を返し、理由は画面の黄色い欄に出します。</li>
+</ul>
+<p>次の表は、台の上の立方体を床に戻そうとした回（12 時 28 分）の、実際の問い合わせと答えです。この回では、本の上の立方体を手先のカメラが見失い続けました。</p>
+<table><tr><th>時刻</th><th>状況</th><th>Claude の答え（原文）</th><th>対処</th></tr>
+<tr><td>39 秒</td><td>位置を詰める途中で 1 回見失った</td><td>「一度見失っただけで、立方体の位置がずれたという根拠はまだないため、調整はせずにもう一度探し直します。」</td><td>探し直す</td></tr>
+<tr><td>82 秒</td><td>2 回目も見失った</td><td>「立方体がずれた根拠も、ずらす向きを決める手がかりもまだないため、調整せずにもう一度探し直します。」</td><td>探し直す</td></tr>
+<tr><td>115 秒</td><td>3 回続けて見失った</td><td>「位置を詰める間に土台角が 145° から 133° へ動いていたため、立方体はその向きに少しずれていると見て、探す位置を小さくずらします。」</td><td>＋1.5 cm ずらす</td></tr>
+<tr><td>143 秒</td><td>ずらしても見失った</td><td>「+側へずらした探索では土台角が 148° になってすぐ見失い……逆向きに小さくずらして探します。」</td><td>−1.5 cm ずらす</td></tr>
+<tr><td>172 秒</td><td>まだ見つからない</td><td>「Mac の映像では立方体は土台 106° 付近で……さらに −側へ上限の 2 cm ずらして探します。」</td><td>−2 cm ずらす</td></tr></table>
+<p><b>判断の良かった点</b>：根拠が少ないうちは何も変えず、同じ失敗が 3 回続いてから、記録に残った角度の動きを手がかりにずらす向きを決めました。前の対処が効かなかったときは、逆向きを試しています。どれも小さな修正で、送られてきた記録の数値を引いて理由を説明しました。</p>
+<p><b>判断を誤った点</b>：最後の 2 回は、記録に出ていた「Mac の映像では土台 106°」を手がかりにしました。しかし Mac のカメラの較正は誤差が大きく（135 画素）、立方体は実際には本の上（土台 145°）にありました。LLM は、送られた数値がどれだけ信用できるかを自分では確かめられません。今後は、信用できない値には印を付けて送る必要があります。</p>
+<p><b>役割分担</b>：探す・つかむ・確かめるといった速い判断は、カメラと読み戻しを使うプログラムが受け持ちます。LLM は「同じ失敗が続いたときに、何を変えるか」という遅い判断だけを受け持ちます。1 回の問い合わせには数秒かかるので、この分担にしました。</p>
+</section>
+
+<section id="cube2">
+<h2>7. 立方体 2 個を実機で台に載せる（手本 → 手の CG → アームの CG → 実機）</h2>
+<p>青と緑の 2 個の立方体で、1 章〜6 章と同じ流れをもう一度行いました。人の手本を撮り（1-2 章の最後）、手の CG とアームの CG で「実機で実験できるか」を確かめてから、実機で 2 個を運びました。実機は手首のカメラで台と立方体を探し（立方体は上の面の色で見分ける）、動きをリアルタイムで CG に映し、困ったときは生成AI に助言を求めます。<b>青と緑の 2 個とも台の上に載りました</b>（2026 年 12 月 26 日 14 時 51 分）。途中でアームの基板が止まったため、録画は 2 本です。</p>
+<div class="pair one">
+<figure><video src="v/cube2_robot_live1.mp4" poster="v/cube2_robot_live1.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">実機＋CG</span>1 回目：青を台へ（2 倍速、75 秒）。上は Mac のカメラ、下は同じ時刻の関節の角度から作った CG。</figcaption></figure>
+<figure><video src="v/cube2_robot_live2.mp4" poster="v/cube2_robot_live2.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">実機＋CG</span>2 回目：電源を入れ直して、緑を台へ（2 倍速、90 秒）。緑は台の左奥に載った。プログラムは「載っていない」と誤って判定したので、取り直す前に止めた。</figcaption></figure>
+</div>
+<p>手本・手の CG・アームの CG を並べて再生でき、CG で確かめた表、実機の結果、うまくいかなかったこと、生成AI の判断をまとめたページ：<a href="cg_robot3.html">2 個の立方体を台に載せる（人の手本 → 手の CG → アームの CG → 実機）</a></p>
+</section>
+
+<section id="cube2cam">
+<h2>8. カメラを 2 台にして、もう一度（手本 → 手の CG → アームの CG → 実機、3 台のカメラで撮影）</h2>
+<p>アームの正面側（カメラ 1）と後ろ側（カメラ 2）の 2 台で人の手本を撮り直し、7 章と同じ流れで、手の CG、アームの CG（台が少し遠いと分かったので約 5 cm 近づけた）を作ってから、実機で実行しました。実機の録画は、カメラ 1・カメラ 2・アームの手首のカメラと、同じ時刻の CG の 4 画面です。<b>青と緑の 2 個とも台の上に載りました</b>（2026 年 12 月 27 日 1 時 19 分）。途中、暗い部屋で青い立方体を見落としたこと、指のサーボが止まって電源を入れ直したこと、2 個目を置いたあとの「台の上ではない」という誤った判定も、そのまま記録しています。</p>
+<div class="pair one">
+<figure><video src="v/cube2cam_real.mp4" poster="v/cube2cam_real.jpg" controls playsinline preload="none"></video>
+<figcaption><span class="tag robot">実機＋CG</span>2 倍速、2 分 28 秒。左上 カメラ 1、右上 カメラ 2、左下 手首のカメラ、右下 CG。</figcaption></figure>
+</div>
+<p>手本・手の CG・アームの CG・実機の動画、実機の結果、生成AI の助言、うまくいかなかったことをまとめたページ：<a href="cube2cam.html">2 台のカメラで撮った手本から実機へ</a></p>
+</section>
+
+</main></body></html>

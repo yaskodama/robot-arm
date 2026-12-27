@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ロボットアームで立方体をつかんで箱に載せる CG</title>
+<style>
+html,body{margin:0;background:#1b2029;color:#eef;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:12px 18px}h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+#wrap{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px}
+@media(max-width:820px){#wrap{grid-template-columns:1fr}}
+.pane{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9}
+.pane canvas,.pane video{width:100%;height:100%;display:block}
+.lab{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);padding:2px 10px;border-radius:6px;font-size:13px;font-weight:bold;z-index:2}
+#bar{padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+button{padding:6px 14px;font-size:14px;border-radius:6px;border:1px solid #888;background:#f4f4f4;color:#111;cursor:pointer}
+#play{background:#ffcf4a;font-weight:bold}
+input[type=range]{width:320px}
+#info{padding:0 14px 6px;font-size:14px}#info b{color:#ffd84a}
+table{border-collapse:collapse;font-size:13px;margin:4px 14px 12px}td,th{border:1px solid #3a4352;padding:3px 9px}tr.on td{background:#2f4a6b}
+p.note{padding:0 14px;font-size:13px;opacity:.85}a{color:#8cc4ff}
+</style></head><body>
+<header><h1>ロボットアームで立方体をつかんで箱に載せる（CG）</h1>
+<p>ロボットアーム（DOFBOT）が立方体を上からつかみ、箱の上に載せます。関節の角度は、つかむ点の位置から逆算したもので、左の実機にも同じ角度・同じ時間配分で指令を送りました（右が CG）。</p></header>
+<div id="wrap">
+  <div class="pane"><video id="vid" src="v/cube_robot_cg.mp4" playsinline muted preload="auto"></video><span class="lab">実機の録画（CG と同じ手順で動かした）</span></div>
+  <div class="pane" id="cgp"><span class="lab">CG：ロボットアームで同じ作業</span></div>
+</div>
+<div id="bar">
+  <button id="play">▶ 再生</button>
+  <input id="seek" type="range" min="0" max="20" step="0.02" value="0"> <span id="tm">0.0 秒</span>
+  <button id="vCam">録画と同じ向き</button><button id="vSide">横から</button><button id="vTop">上から</button><button id="vNear">手元に寄る</button>
+  <label><input type="checkbox" id="sync" checked> 録画も一緒に再生</label>
+</div>
+<div id="info"></div>
+<table id="tbl"><tr><th>時刻</th><th>動き</th><th>土台</th><th>肩</th><th>ひじ</th><th>手首</th><th>手首回転</th><th>指</th></tr></table>
+<p class="note">寸法：肩の高さ 10.75 cm、上腕・前腕 各 8.285 cm、手首→手首回転 7.385 cm、つかむ点まで 8.3 cm（実機で測った値）。指の開きは実機の実測（30→6.2 cm、131→3.0 cm、145→2.4 cm）。立方体・箱・アームの位置は、人の手の録画から決めた場所と同じです。</p>
+<p class="note"><a href="cg_hand.html">人の手の動きの再現</a>　<a href="./">← 人の手とロボットアームのページへ</a></p>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $ = id => document.getElementById(id);
+const host = $('cgp'), R = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.shadowMap.enabled = true; host.prepend(R.domElement);
+const S = new THREE.Scene(); const BG = new THREE.Color(0xe9e4da); S.background = BG;
+// ---------- 録画したカメラ（横の画角 62°、高さ HC、下向き PITCH）
+const HFOV = 62, ASP = 16 / 9, VFOV = 2 * Math.atan(Math.tan(HFOV / 2 * Math.PI / 180) / ASP) * 180 / Math.PI;
+const HC = .17, PITCH = 6.6 * Math.PI / 180;   // 立方体（3 cm）の写る大きさ 2 か所と地平線から求めた値
+const rec = new THREE.PerspectiveCamera(VFOV, ASP, .01, 20); rec.position.set(0, HC, 0); rec.rotation.set(-PITCH, 0, 0, 'YXZ'); rec.updateMatrixWorld(true);
+const cam = new THREE.PerspectiveCamera(VFOV, ASP, .01, 20);
+const ctl = new OrbitControls(cam, R.domElement);
+// 画像の位置 (u,v) を、高さ y の水平面へ戻す
+function unproject(u, v, y) { const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(u * 2 - 1, 1 - v * 2), rec); const t = (y - ray.ray.origin.y) / ray.ray.direction.y; return ray.ray.origin.clone().addScaledVector(ray.ray.direction, t); }
+// カメラ座標（x 右・y 下・z 前、メートル）→ 仮想空間
+function camToWorld(x, y, z) { return new THREE.Vector3(x, -y, -z).applyMatrix4(rec.matrixWorld); }
+// ---------- 光と机
+S.add(new THREE.HemisphereLight(0xffffff, 0x9a8f80, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-.4, 1.2, -.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -.6, right: .6, top: .6, bottom: -.9, near: .1, far: 3}); sun.target.position.set(0, 0, -.5); S.add(sun, sun.target);
+const desk = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshStandardMaterial({color: 0xf1efe9, roughness: .9})); desk.rotation.x = -Math.PI / 2; desk.position.z = -1; desk.receiveShadow = true; S.add(desk);
+const M = (c, m = .2, r = .5) => new THREE.MeshStandardMaterial({color: c, metalness: m, roughness: r});
+// ---------- 映像から決めた置き場所
+let CUBE_START = unproject(.405, .765, 0).setY(.015);             // アームの前の立方体（指先から決め直す）
+const BOX_H = .044, BOX_C = unproject(.80, .775, BOX_H);            // 箱の上面
+let CUBE_END = unproject(.80, .83, BOX_H).setY(BOX_H + .015);      // 箱の上の立方体（指先から決め直す）
+const ARM_AT = unproject(.43, .67, 0);
+// 箱
+const box = new THREE.Mesh(new THREE.BoxGeometry(.22, BOX_H, .13), M(0xf7f8fb, 0, .8)); box.position.set(BOX_C.x + .04, BOX_H / 2, BOX_C.z - .02); box.rotation.y = -.12; box.castShadow = box.receiveShadow = true; S.add(box);
+{ const lab = new THREE.Mesh(new THREE.PlaneGeometry(.12, .025), M(0xc9d6ea, 0, .8)); lab.position.set(0, BOX_H / 2 + .0005, .02); lab.rotation.x = -Math.PI / 2; box.add(lab); }
+// 立方体（白地に赤い絵）
+function cubeTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#f7f5f1'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#e0503e'; g.beginPath(); g.ellipse(52, 70, 22, 28, -.3, 0, 7); g.fill(); g.beginPath(); g.ellipse(84, 66, 18, 24, .3, 0, 7); g.fill(); g.strokeStyle = '#ccc'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 124); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const cube = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .03), new THREE.MeshStandardMaterial({map: cubeTex(), roughness: .7})); cube.castShadow = true; S.add(cube);
+
+// 立方体の最初の場所と、箱の上の置き場所（人の手の録画と同じ）
+const CUBE_UV0 = [.43, .78], CUBE_UV1 = [.825, .75];
+CUBE_START.copy(unproject(...CUBE_UV0, .015)); CUBE_END.copy(unproject(...CUBE_UV1, BOX_H + .015));
+box.position.set(CUBE_END.x + .05, BOX_H / 2, CUBE_END.z - .015);
+// ---------- ロボットアーム（DOFBOT と同じ寸法・同じ角度の決め方）
+const H = .1075, L = .08285, L3 = .07385, LG = .083, D = Math.PI / 180;
+const GREEN = M(0x1fbf8a, .3, .45), BLACK = M(0x16181c, .2, .5), SILVER = M(0xb8bec8, .8, .3);
+const bx = (w, h, d, m, par, y = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.y = y; o.castShadow = true; par.add(o); return o; };
+const arm = new THREE.Group(); arm.position.copy(ARM_AT); S.add(arm);
+bx(.11, .015, .11, BLACK, arm, .0075); { const c = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, .055, 32), BLACK); c.position.y = .0425; c.castShadow = true; arm.add(c); }
+const yaw = new THREE.Group(); yaw.position.y = .07; arm.add(yaw); bx(.06, .035, .05, GREEN, yaw, 0);
+const sh = new THREE.Group(); sh.position.y = H - .07; yaw.add(sh); bx(.03, .03, .04, BLACK, sh); for (const s of [-1, 1]) { const b = bx(.006, L, .028, GREEN, sh, L / 2); b.position.x = s * .02; }
+const el = new THREE.Group(); el.position.y = L; sh.add(el); bx(.03, .03, .04, BLACK, el); for (const s of [-1, 1]) { const b = bx(.006, L, .028, GREEN, el, L / 2); b.position.x = s * .02; }
+const wr = new THREE.Group(); wr.position.y = L; el.add(wr); bx(.03, .03, .04, BLACK, wr); bx(.04, L3 - .02, .03, GREEN, wr, L3 / 2); { const c = bx(.03, .025, .02, BLACK, wr, L3 * .55); c.position.z = -.025; }
+const rot = new THREE.Group(); rot.position.y = L3; wr.add(rot); bx(.05, .015, .03, BLACK, rot);
+const fing = [-1, 1].map(s => { const g = new THREE.Group(); rot.add(g); bx(.006, .07, .016, SILVER, g, .045); return g; });
+const grasp = new THREE.Object3D(); grasp.position.y = LG; rot.add(grasp);
+const GAP = [[30, 6.2], [50, 6.2], [70, 5.8], [90, 5.2], [110, 4.2], [131, 3.0], [135, 2.8], [145, 2.4]];
+const gapAt = a => { if (a <= GAP[0][0]) return GAP[0][1]; for (let i = 1; i < GAP.length; i++) if (a <= GAP[i][0]) { const [a0, g0] = GAP[i - 1], [a1, g1] = GAP[i]; return g0 + (g1 - g0) * (a - a0) / (a1 - a0); } return 2.4; };
+function setPose(p, holding) {
+  yaw.rotation.y = (p[0] - 90) * D; sh.rotation.x = (90 - p[1]) * D; el.rotation.x = (90 - p[2]) * D; wr.rotation.x = (90 - p[3]) * D; rot.rotation.y = (p[4] - 90) * D;
+  const g = Math.max(holding ? 3.0 : 0, gapAt(p[5])) / 100; fing[0].position.x = -g / 2 - .003; fing[1].position.x = g / 2 + .003;
+}
+// 逆運動学：アームの前方 r、高さ z（机から）、手先の傾き tilt（真下＝0°）→ 肩・ひじ・手首（実機の arm.py と同じ式）
+function ik(r, z, tilt) {
+  const A3 = (180 - tilt) * D, px = r - LG * Math.sin(A3), pz = z - LG * Math.cos(A3), wx = px - L3 * Math.sin(A3), wz = pz - L3 * Math.cos(A3) - H, d = Math.hypot(wx, wz);
+  if (d > 2 * L) return null; const half = Math.acos(d / (2 * L)), dir = Math.atan2(wx, wz), A1 = dir - half, A2 = dir + half;
+  const s = [90 - A1 / D, 90 - (A2 - A1) / D, 90 - (A3 - A2) / D].map(v => Math.round(v)); return s.every(v => v >= 0 && v <= 180) ? s : null;
+}
+function ikBest(r, z, prefer) { for (let k = 0; k <= 90; k++) for (const t of [prefer + k, prefer - k]) { if (t < 0 || t > 100) continue; const s = ik(r, z, t); if (s) return {s, tilt: t}; } return null; }
+// 目標（仮想空間の点）→ 関節の角度
+function solveAt(P, prefer = 0) { const loc = P.clone().sub(ARM_AT), r = Math.hypot(loc.x, loc.z), psi = Math.atan2(loc.x, loc.z) / D, b = ikBest(r, P.y, prefer); return b ? {base: Math.round(90 + psi), ...b, r} : {base: Math.round(90 + psi), s: null, r}; }
+const up = (P, h) => P.clone().setY(P.y + h);
+// 実機で使った置き場所：立方体は土台 95° の方向に 18 cm、箱は 122° の方向に 24 cm（どちらも土台の中心から）
+const atPolar = (deg, r, y) => ARM_AT.clone().add(new THREE.Vector3(Math.sin((deg - 90) * D) * r, 0, Math.cos((deg - 90) * D) * r)).setY(y);
+CUBE_START.copy(atPolar(95, .18, .015)); CUBE_END.copy(atPolar(122, .24, BOX_H + .015));
+const BOX_R0 = 0, BOX_MOVED = 0;
+box.geometry.dispose(); box.geometry = new THREE.BoxGeometry(.14, BOX_H, .08); box.position.copy(atPolar(122, .26, BOX_H / 2)); box.rotation.y = -(90 - (122 - 90)) * D;   // 長い辺をアームから見て前後に box.children.forEach(c => c.scale.set(.6, 1, 1));
+const pk = solveAt(CUBE_START, 0), pkU = solveAt(up(CUBE_START, .06), 0), pl = solveAt(CUBE_END, 0), plU = solveAt(up(CUBE_END, .06), 0);
+const REACH = true;
+const OPEN = 30, CLOSE = 145;
+const P = (sol, g, s5 = 90) => [sol.base, ...sol.s, s5, g];
+// 実機に送った角度（逆運動学で求め、実機で使ったもの）
+const RP = {pkU: [95, 65, 49, 2], pk: [95, 34, 66, 1], rotU: [122, 65, 49, 2], plU: [122, 51, 75, 14], pl: [122, 34, 77, 16]};
+const Q = (k, g) => [...RP[k], 90, g];
+const REST = [90, 90, 90, 90, 90, OPEN];
+// 動きの段取り [名前, 目標の姿勢, 動く秒数, 止まる秒数]
+// 実機の録画（2026-12-26 02:12）と同じ順番・同じ時間配分 [名前, 姿勢, 動き始め(秒), 動く秒数]
+const PLAN = [
+  ['まっすぐ立つ', REST, 1.5, 3.0], ['立方体の真上へ', Q('pkU', OPEN), 5.5, 3.5], ['降りる', Q('pk', OPEN), 10.5, 2.5],
+  ['つかむ', Q('pk', CLOSE), 14.5, 1.2], ['少しゆるめる', Q('pk', 138), 16.8, .4], ['持ち上げる', Q('pkU', 138), 19.5, 3.0],
+  ['箱の方へ回る', Q('rotU', 138), 22.5, 3.5], ['箱の上へ', Q('plU', 138), 26.8, 2.5], ['箱の上へ降ろす', Q('pl', 138), 31.0, 2.5],
+  ['放す', Q('pl', OPEN), 34.0, .8], ['上がる', Q('plU', OPEN), 35.6, 2.0], ['まっすぐに戻る', REST, 38.3, 3.5],
+];
+const KEYS = []; { let prev = [90, 80, 50, 50, 90, 30]; for (const [name, to, t0, mv] of PLAN) { KEYS.push({name, t0, t1: t0 + mv, from: prev, to}); prev = to; } }
+const TEND = 48;
+const ease = u => u * u * (3 - 2 * u);
+function poseAt(t) { let p = [90, 80, 50, 50, 90, 30], cur = null; for (const k of KEYS) { if (t < k.t0) break; cur = k; const u = ease(Math.min(1, (t - k.t0) / Math.max(.01, k.t1 - k.t0))); p = k.from.map((a, i) => a + (k.to[i] - a) * u); } return {p, cur}; }
+const kG = KEYS.find(k => k.name === 'つかむ'), kR = KEYS.find(k => k.name === '放す');
+const tGrip = kG ? kG.t0 + (kG.t1 - kG.t0) * .7 : 1e9, tRel = kR ? kR.t0 + .1 : 1e9;
+let relPos = null, relQ = null;
+function cubeAt(t, p) {
+  if (t < tGrip) { cube.position.copy(CUBE_START); cube.rotation.set(0, (pk.base - 90) * D, 0); return 'アームの前に置いてある'; }
+  if (t < tRel) { S.updateMatrixWorld(true); grasp.getWorldPosition(cube.position); const q = rot.getWorldQuaternion(new THREE.Quaternion()); const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); cube.rotation.set(0, e.y, 0); cube.position.y = Math.max(cube.position.y, .015); return 'つかんで運んでいる'; }
+  cube.position.copy(CUBE_END); cube.rotation.set(0, (pl.base - 90) * D, 0); return '箱の上';
+}
+// 表
+const tbl = $('tbl'); KEYS.forEach((k, i) => { const tr = document.createElement('tr'); tr.id = 'r' + i; tr.innerHTML = `<td>${k.t0.toFixed(1)}〜${k.t1.toFixed(1)} 秒</td><td>${k.name}</td>` + k.to.map(v => `<td>${Math.round(v)}</td>`).join(''); tbl.appendChild(tr); });
+// 視点
+function setView(n) {
+  if (n === 'cam') { cam.position.copy(rec.position); const d = new THREE.Vector3(0, 0, -1).applyQuaternion(rec.quaternion); ctl.target.copy(rec.position).addScaledVector(d, .4); }
+  if (n === 'side') { cam.position.set(.8, .35, -.3); ctl.target.set(.02, .08, -.5); }
+  if (n === 'top') { cam.position.set(.03, 1.1, -.45); ctl.target.set(.03, 0, -.5); }
+  if (n === 'near') { cam.position.set(-.18, .25, -.15); ctl.target.set(.05, .05, -.5); }
+  ctl.update();
+}
+$('vCam').onclick = () => setView('cam'); $('vSide').onclick = () => setView('side'); $('vTop').onclick = () => setView('top'); $('vNear').onclick = () => setView('near');
+function fit() { const w = host.clientWidth, h = host.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', fit);
+const vid = $('vid'); let playing = false, tt = 0, last = performance.now(); $('seek').max = TEND.toFixed(1);
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '❚❚ 止める' : '▶ 再生'; if (playing) { if (tt >= TEND - .05) tt = 0; if ($('sync').checked) { vid.currentTime = Math.min(49, tt); vid.play().catch(() => {}); } } else vid.pause(); };
+$('seek').oninput = () => { tt = +$('seek').value; vid.currentTime = Math.min(49, tt); };
+let rowOn = -1;
+function frame(t) {
+  const {p, cur} = poseAt(t); setPose(p, t >= tGrip && t < tRel); const st = cubeAt(t, p);
+  const i = cur ? KEYS.indexOf(cur) : -1; if (i !== rowOn) { if (rowOn >= 0) $('r' + rowOn).classList.remove('on'); if (i >= 0) $('r' + i).classList.add('on'); rowOn = i; }
+  const mv = BOX_MOVED > .001 ? `<br><small>※録画の箱はアームの土台から ${(BOX_R0 * 100).toFixed(0)} cm で、アームの届く範囲の外です。CG では同じ方向のまま ${(BOX_MOVED * 100).toFixed(0)} cm 寄せて、${((BOX_R0 - BOX_MOVED) * 100).toFixed(0)} cm の所に置いています。</small>` : '';
+  $('info').innerHTML = (REACH ? `いまの動き：<b>${cur ? cur.name : '待機'}</b>　関節（土台・肩・ひじ・手首・手首回転・指）＝ ${p.map(v => Math.round(v)).join(' / ')}　指の開き ${gapAt(p[5]).toFixed(1)} cm　立方体：${st}` : '<b>箱の位置がアームの届く範囲の外です</b>') + mv;
+}
+(function loop() {
+  requestAnimationFrame(loop); const now = performance.now(), dt = (now - last) / 1000; last = now;
+  if (playing) { tt += dt; if (tt >= TEND) { playing = false; $('play').textContent = '▶ 再生'; vid.pause(); } $('seek').value = tt; }
+  frame(tt); $('tm').textContent = tt.toFixed(1) + ' 秒'; R.render(S, cam);
+})();
+fit(); setView('cam');
+window.__r = {BOX_R0, BOX_MOVED: () => BOX_MOVED, REACH, pk, pkU, pl, plU, KEYS, TEND, tGrip, tRel, at: t => { tt = t; frame(t); }, render: v => { setView(v); frame(tt); R.render(S, cam); return R.domElement.toDataURL('image/png'); }};
+if (new URLSearchParams(location.search).has('auto')) setTimeout(() => $('play').click(), 800);
+</script></body></html>

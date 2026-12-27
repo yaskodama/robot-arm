@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 台のカメラで撮った手本から実機へ：2 個の立方体を台に載せる（第 3 版）</title>
+<style>
+html,body{margin:0;background:#1b2029;color:#eef;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:12px 18px}h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+#wrap{display:grid;grid-template-columns:1fr;gap:10px;padding:0 12px;max-width:min(900px,calc((100vh - 110px) * 16 / 27));margin:0 auto}   /* 上下に並べる */
+.pane{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9}
+.pane canvas,.pane video{width:100%;height:100%;display:block}
+.lab{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);padding:2px 10px;border-radius:6px;font-size:13px;font-weight:bold;z-index:2}
+#bar{padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+button{padding:6px 14px;font-size:14px;border-radius:6px;border:1px solid #888;background:#f4f4f4;color:#111;cursor:pointer}
+#play{background:#ffcf4a;font-weight:bold}
+input[type=range]{width:320px}
+#info{padding:0 14px 6px;font-size:14px}#info b{color:#ffd84a}
+table{border-collapse:collapse;font-size:13px;margin:4px 14px 12px}td,th{border:1px solid #3a4352;padding:3px 9px}tr.on td{background:#2f4a6b}
+p.note{padding:0 14px;font-size:13px;opacity:.85}a{color:#8cc4ff}
+.real{max-width:900px;margin:18px auto;padding:0 12px}.real h2{font-size:18px;margin:18px 0 8px;border-left:4px solid #ffcf4a;padding-left:8px}.real h3{font-size:15px;margin:12px 0 4px;color:#ffd84a}.real ul{font-size:14px;line-height:1.7;padding-left:20px}.real td{vertical-align:top}.real p{font-size:14px;line-height:1.7}.realv video{width:100%;max-width:560px;margin:0 auto;border-radius:8px;background:#000;display:block}.cap{font-size:13px;opacity:.9}.ok{color:#7ee787}.real table{margin:8px 0}.real .note{padding:0}
+.lab b{color:#ffd84a}
+.sum{background:#24344a;border-left:4px solid #ffcf4a;padding:10px 14px;border-radius:6px;font-size:14px;line-height:1.7}
+.toc{font-size:14px;line-height:1.8;margin:10px 0 0;padding-left:22px}
+.flow{display:grid;grid-template-columns:1fr;gap:14px;max-width:640px;margin:0 auto}.flow figure{margin:0}.flow video{width:100%;border-radius:8px;background:#000}.flow figcaption{font-size:13px;line-height:1.6;margin-top:4px}
+.ok{color:#7ee787}
+.langsw{position:absolute;top:10px;right:12px;z-index:50;display:flex;gap:0;border:1px solid #8cc4ff;border-radius:16px;overflow:hidden;font-size:13px}.langsw a{padding:4px 12px;color:#8cc4ff;text-decoration:none}.langsw a.on{background:#8cc4ff;color:#1b2029;font-weight:bold}header{padding-right:150px}
+</style>
+<style>.flow{max-width:760px}.cap2{font-size:12px;opacity:.8}td.n{text-align:right;white-space:nowrap}</style>
+</head><body>
+<nav class="langsw"><a href="cube2cam.html" data-l="ja" class="on">日本語</a><a href="cube2cam.en.html" data-l="en">English</a></nav><script>(function(){var K="kodamalab.lang",C="ja",s=null;try{s=localStorage.getItem(K)}catch(e){}var q=new URLSearchParams(location.search).get("lang");if(q==="ja"||q==="en"){s=q;try{localStorage.setItem(K,q)}catch(e){}}if(!s)s=(navigator.language||"en").toLowerCase().indexOf("ja")===0?"ja":"en";if(s!==C){location.replace((s==="en"?"cube2cam.en.html":"cube2cam.html")+location.hash);return}document.querySelectorAll(".langsw a").forEach(function(a){a.onclick=function(){try{localStorage.setItem(K,a.dataset.l)}catch(e){}}})})();</script>
+<header><h1>2 台のカメラで撮った手本から実機へ：2 個の立方体（青・緑）を台（本）に載せる</h1>
+<p>人の手本を 2 台のカメラで撮り → 手の動きを CG で再現し → 手をロボットアームに置き換えた CG で実験できるかを確かめ → 実機のアーム（DOFBOT）で、3 台のカメラで撮りながら、生成AI（Claude）の助言を受けて実行しました。</p></header>
+<section class="real" id="summary">
+<div class="sum"><b>まとめ</b>：カメラを 2 台（アームの正面側のカメラ 1、アームの後ろ側のカメラ 2）に増やして、<a href="cg_robot3.html">前回（12 月 26 日）</a>と同じ作業をやり直しました。人が青、緑の順に立方体を台に載せる手本（①）から、手の CG（②）、アームの CG（③）を作り、最後に実機で 2 個とも台の上に載せました（④、<b class="ok">2026 年 12 月 27 日 1 時 19 分</b>、開始から 4 分 34 秒）。実機は手首のカメラで台と立方体を探し、うまくいかないときは数値と記録だけを生成AI に送って助言を受けます（映像は外に送りません）。</div>
+<ol class="toc">
+<li><a href="#flow">動画でたどる一連の流れ（① → ④）</a></li>
+<li><a href="#real">④ 実機の結果</a></li>
+<li><a href="#ai">生成AI の助言</a></li>
+<li><a href="#fail">うまくいかなかったことと直したこと</a></li>
+<li><a href="#diff">前回（カメラ 1 台）と違うところ</a></li>
+<li><a href="#pages">動かして見るページ</a></li>
+</ol>
+</section>
+<section class="real" id="flow">
+<h2>動画でたどる一連の流れ</h2>
+<div class="flow">
+<figure><video src="v/cube2cam_demo.mp4" poster="v/cube2cam_demo.jpg" controls playsinline preload="metadata"></video><figcaption><b>① 人の手本（実写、2 台のカメラ、46 秒）</b>：左がカメラ 1（アームの正面側、床すれすれ）、右がカメラ 2（アームの後ろ側）。2 個とも床にある状態から、先に青、次に緑を台に載せる。</figcaption></figure>
+<figure><video src="v/cube2cam_hand9_cg.mp4" poster="v/cube2cam_hand9_cg.jpg" controls playsinline preload="metadata"></video><figcaption><b>② 手の CG（46 秒）</b>：上がカメラ 1・カメラ 2、下が CG。カメラ 1 の各コマから手の 21 点を読み取り（MediaPipe、Mac の中だけで処理）、3D の手を同じように動かす。立方体の位置も録画から読み取った。</figcaption></figure>
+<figure><video src="v/cube2cam_robot4_cg.mp4" poster="v/cube2cam_robot4_cg.jpg" controls playsinline preload="metadata"></video><figcaption><b>③ アームの CG（51 秒）</b>：上が実写と手の CG、下が手を DOFBOT（実機と同じ寸法）に置き換えた CG。関節の角度は逆運動学で求めた。台が少し遠かったので、手本の撮影のあとで台をアームの方へ約 5 cm 近づけ、その位置で計算し直した。</figcaption></figure>
+<figure><video src="v/cube2cam_real.mp4" poster="v/cube2cam_real.jpg" controls playsinline preload="metadata"></video><figcaption><b>④ 実機（2 倍速、2 分 28 秒）</b>：左上がカメラ 1、右上がカメラ 2、左下が<b>アームの手首のカメラ</b>（アームが撮った 1 枚ごとの写真をつないだもの）、右下が同じ時刻の実機の関節の角度から作った CG。<b class="ok">2 個とも台の上に載った。</b></figcaption></figure>
+</div>
+</section>
+<section class="real" id="real">
+<h2>④ 実機の結果（2026 年 12 月 27 日 1 時 14 分〜1 時 19 分）</h2>
+<table><tr><th>時刻（開始から）</th><th>できごと</th></tr>
+<tr><td class="n">0〜109 秒</td><td>手首のカメラで台（青い本）を探す。土台 145°・25.1 cm に見つけた。</td></tr>
+<tr><td class="n">115〜138 秒</td><td>青い立方体を探し、真上から位置を詰める（土台 105°・19.6 cm）。</td></tr>
+<tr><td class="n">150〜175 秒</td><td>青をつかみ（指の読み戻し 138＝つかめた）、台の上へ運んで放す。</td></tr>
+<tr><td class="n">185 秒</td><td>手首のカメラで上から確かめる：立方体が見え、まわりの青 52% → <b class="ok">台の上</b>。</td></tr>
+<tr><td class="n">189〜247 秒</td><td>緑の立方体を探し、真上から位置を詰める（土台 85°・19.3 cm）。</td></tr>
+<tr><td class="n">253〜274 秒</td><td>緑をつかみ（読み戻し 135）、青の手前に放す。<b class="ok">この時点で 2 個とも台の上。</b></td></tr>
+<tr><td class="n">286 秒</td><td>プログラムの確認は「まわりの青 31% → 台の上ではない」と判定（誤り）。カメラ 1・カメラ 2 の映像で 2 個とも台の上にあるのを確かめ、つかみ直しに行く前に止めた。</td></tr></table>
+<table><tr><th></th><th>CG（計画）</th><th>実機（手首のカメラで探した結果）</th></tr>
+<tr><td>台（青い本）</td><td>置く点 土台 143〜144°・18〜25 cm</td><td>土台 145°・25.1 cm（青い所の中心）</td></tr>
+<tr><td>青い立方体</td><td>土台 91°・21.2 cm</td><td>土台 105°・19.6 cm</td></tr>
+<tr><td>緑の立方体</td><td>土台 59°・18.4 cm</td><td>土台 85°・19.3 cm</td></tr></table>
+<p class="note">立方体の向き（土台の角度）は CG と実機で 14〜26° ずれました。カメラ 1 が広角（横 100°）で床すれすれにあるため、録画から測った位置の誤差が大きくなります。実機は CG の位置を「探し始める場所」としてだけ使い、手首のカメラで真上から位置を決めるので、このずれがあっても 2 個とも運べました。</p>
+</section>
+<section class="real" id="ai">
+<h2>生成AI（Claude）の助言</h2>
+<p>失敗しそうなときに、プログラムは数値と記録の文字（指の読み戻し、見えた色の割合、探した場所など）だけを生成AI に送り、次の一手の助言を受けます。今回の助言は 3 回でした。</p>
+<table><tr><th>場面</th><th>助言（要約）</th><th>結果</th></tr>
+<tr><td>青を 1 回目につかんだら空振り（指が閉じきって読み戻し 144）</td><td>ずれた向きを示す手がかりがないので、むやみにずらさず、手首のカメラで探し直す</td><td>探し直して位置を詰め直した（このあと指のサーボが止まり、電源を入れ直した）</td></tr>
+<tr><td>緑を置いたあと「台の上ではない」と判定（まわりの青 31%）</td><td>指は放せていて立方体も見えているので、落ちたのではなく台の端に載った判定誤りの可能性が高い</td><td><b class="ok">見立ては正しかった</b>（実際は台の上）。ただしプログラムは置き直しに進もうとした</td></tr>
+<tr><td>置き直しのために探している途中で、立方体を一時的に見失った</td><td>直前まで見えていたので、落ちたと決めつけず、ずらさずに探し直す</td><td>ここで止めた（2 個とも台の上だったため）</td></tr></table>
+<p class="note">前回（12 月 26 日）も、2 個目を置いたあとに同じ「台の上ではない」という誤った判定が出ました。今回は、助言のほうが「判定誤りの可能性が高い」と指摘しています。プログラムが自分の判定を信じて置き直しに進む点は、次に直すところです。</p>
+</section>
+<section class="real" id="fail">
+<h2>うまくいかなかったことと直したこと</h2>
+<ul>
+<li><b>暗い部屋で青い立方体を見落とした</b>（1 回目、1 時 5 分）：手首のカメラに写った上面の青が (R, G, B) = (9, 33, 47) と暗く、色の基準（青 &gt; 60）を下回った。基準をゆるめ、それまでに撮った 35 枚で緑や床を青と誤らないことを確かめてから再開した。</li>
+<li><b>指のサーボが止まった</b>（2 回目、1 時 10 分）：閉じる指令で角度が変わらず、ほかの関節も動かなくなった。前回と同じ症状で、電源を入れ直して元に戻った。</li>
+<li><b>台の位置の見積もりが 3.6 cm ずれた</b>：電源を入れ直したあと、同じ台が 21.5 cm → 25.1 cm と出た。台は動いていない（カメラ 1 で確認）。手首のカメラの明るさが変わり、青と判定される範囲が変わったためとみられる。置く点は台の中に収まった。</li>
+<li><b>「台の上ではない」の誤判定</b>：上に書いたとおり。</li>
+<li><b>手本の録画のやり直し</b>：最初の録画は 1 個目を運んでいる途中から始まっていたので、2 個とも床にある状態から撮り直した（置いた順番も、実際の位置に合わせて青 → 緑とした）。</li>
+</ul>
+</section>
+<section class="real" id="diff">
+<h2>前回（カメラ 1 台）と違うところ</h2>
+<table><tr><th></th><th><a href="cg_robot3.html">前回（12 月 26 日）</a></th><th>今回（12 月 27 日）</th></tr>
+<tr><td>場面を撮るカメラ</td><td>Mac のカメラ 1 台</td><td>カメラ 1（360° 会議用カメラを 120° の普通の画面で）＋カメラ 2（アームの後ろ）</td></tr>
+<tr><td>実機の録画</td><td>Mac のカメラ＋CG</td><td>カメラ 1・カメラ 2・<b>手首のカメラ</b>＋CG の 4 画面</td></tr>
+<tr><td>台の位置</td><td>手本のまま</td><td>CG で「少し遠い」と分かり、アームの方へ約 5 cm 近づけた</td></tr>
+<tr><td>置く点の決め方（CG）</td><td>手本の場所のまま</td><td>台の上を 5 mm 刻みで探し、肩を 20° より前に倒さず手先の傾き 45° 以内で届く点のうち、手本の場所に最も近い点</td></tr>
+<tr><td>実機での電源の入れ直し</td><td>1 回</td><td>1 回</td></tr>
+<tr><td>結果</td><td>2 個とも台の上</td><td><b class="ok">2 個とも台の上</b></td></tr></table>
+</section>
+<section class="real" id="pages">
+<h2>動かして見るページ</h2>
+<ul>
+<li><a href="cg_hand5.html">② 手の CG</a>：時刻を動かしたり、視点（横・上・手元）を変えたりできます。</li>
+<li><a href="cg_robot4.html">③ アームの CG</a>：関節の角度の表と、届くかどうかの判定表があります。</li>
+<li><a href="cg_robot3.html">前回（カメラ 1 台）の一連の流れ</a>　<a href="./">人の手とロボットアームのページへ</a></li>
+</ul>
+</section>
+</body></html>

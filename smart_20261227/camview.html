@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>カメラのライブ映像</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#fff;font-family:sans-serif}
+img{width:100vw;height:100vh;object-fit:contain;display:block;transform-origin:var(--ox,42%) var(--oy,58%);transform:scale(var(--z,1))}
+#bar{position:fixed;left:12px;top:10px;font-size:20px;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:6px}
+#rec{color:#f55;font-weight:bold}</style></head><body>
+<img id="v"><div id="bar"><span id="rec">●</span> ライブ映像（ズーム） <span id="t"></span></div>
+<script>
+const Q=new URLSearchParams(location.search);document.documentElement.style.setProperty('--z',Q.get('z')||2.2);document.documentElement.style.setProperty('--ox',(Q.get('ox')||42)+'%');document.documentElement.style.setProperty('--oy',(Q.get('oy')||58)+'%');document.body.style.overflow='hidden';
+const v=document.getElementById('v'),t=document.getElementById('t');let busy=false,last=0;
+function tick(){if(busy)return;busy=true;const im=new Image();im.onload=()=>{v.src=im.src;busy=false;last=Date.now()};im.onerror=()=>{busy=false};im.src='runs/live/latest.jpg?'+Date.now();}
+setInterval(tick,100);setInterval(()=>{const d=(Date.now()-last)/1000;t.textContent=d>2?'（映像が届いていません）':new Date().toLocaleTimeString('ja-JP')},500);
+</script></body></html>
